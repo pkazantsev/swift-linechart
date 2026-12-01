@@ -10,8 +10,8 @@ struct DrawingTests {
 
     /// Checks each line against the plot's scale as the Y labels show it: they are drawn apart from the lines.
     private func expectLines(of harness: ChartHarness, toPlot data: [[CGFloat]]) throws {
-        let layers = harness.lineLayers
-        try #require(layers.map(\.strokeColor) == harness.chart.colors.prefix(data.count).map(\.cgColor))
+        try #require(harness.lineLayers.count == data.count)
+        let layers = try data.indices.map { try #require(harness.lineLayer($0)) }
         try requireVisible(harness.yLabels, atLeast: 3)
         let ticks = try harness.yLabels.map { label in
             (value: CGFloat(try #require(label.text.flatMap(Double.init))), y: label.frame.midY)
@@ -47,13 +47,11 @@ struct DrawingTests {
         harness.draw()
         try requireVisible(harness.xLabels, atLeast: 7)
 
-        #expect(harness.xLabels.compactMap(\.text) == ["00", "01", "02", "03", "04", "05", "06"])
-        for (column, label) in harness.xLabels.enumerated() {
-            // A label at either end may move inwards to stay inside the chart.
-            let half = label.frame.width / 2
-            let expected = min(max(harness.x(ofColumn: column), half), harness.chart.bounds.width - half)
-            #expect(abs(label.frame.midX - expected) <= 1)
-        }
+        try requireFullWidth(harness.xLabels + harness.yLabels)
+
+        let texts = ["00", "01", "02", "03", "04", "05", "06"]
+        #expect(harness.xLabels.compactMap(\.text) == texts)
+        try harness.requireXLabelsNameTheirColumns(texts)
     }
 
     @Test("X labels that would overlap the previous one are left out")
@@ -65,6 +63,8 @@ struct DrawingTests {
 
         #expect(harness.xLabels.count < 60)
         #expect(overlappingNeighbours(harness.xLabels) == 0)
+        try requireFullWidth(harness.xLabels)
+        try harness.requireXLabelsNameTheirColumns((0 ..< 60).map { String(format: "%02d", $0) })
     }
 
     @Test("The X labels sit in the bottom inset")
@@ -97,6 +97,7 @@ struct DrawingTests {
 
         #expect(harness.yTexts.first == "-40")
         #expect(harness.yTexts.last == "40")
+        try expectLines(of: harness, toPlot: [[-40, 0, 40]])
     }
 
     @Test("Drawing new data replaces what was drawn before")

@@ -96,6 +96,11 @@ struct ChartHarness {
         (chart.layer.sublayers ?? []).compactMap { $0 as? DotCALayer }
     }
 
+    /// The layer drawn in a series' colour, wherever it is in the stack.
+    func lineLayer(_ series: Int) -> CAShapeLayer? {
+        lineLayers.first { $0.strokeColor == chart.colors[series].cgColor }
+    }
+
     /// The line a layer shows, in the chart's coordinates: a starting point joined to each next one by a
     /// straight segment. Empty if the path has any other shape.
     func polyline(of layer: CAShapeLayer?) -> [CGPoint] {
@@ -115,6 +120,20 @@ struct ChartHarness {
     func x(ofColumn column: Int) -> CGFloat {
         chart.selectDataPoint(atIndex: column)
         return delegate.selections.removeLast().x
+    }
+
+    /// Fails unless every X label reads as the column it sits under. One near an edge may be moved inwards.
+    func requireXLabelsNameTheirColumns(_ texts: [String], sourceLocation: SourceLocation = #_sourceLocation) throws {
+        for label in xLabels {
+            let column = try #require(label.text.flatMap { texts.firstIndex(of: $0) }, sourceLocation: sourceLocation)
+            let centre = x(ofColumn: column)
+            let half = label.frame.width / 2
+            let moved = min(max(centre, half), chart.bounds.width - half)
+            try #require(
+                abs(label.frame.midX - centre) <= 1 || abs(label.frame.midX - moved) <= 1,
+                sourceLocation: sourceLocation
+            )
+        }
     }
 
     func tap(atX x: CGFloat) {
@@ -155,6 +174,15 @@ final class StubTouch: UITouch {
     override func location(in view: UIView?) -> CGPoint {
         point
     }
+}
+
+/// Fails the test if any label is too narrow for its text, which would cut it short.
+@MainActor
+func requireFullWidth(_ labels: [UILabel], sourceLocation: SourceLocation = #_sourceLocation) throws {
+    try #require(
+        labels.allSatisfy { $0.frame.width + 1 >= $0.intrinsicContentSize.width },
+        sourceLocation: sourceLocation
+    )
 }
 
 /// Fails the test unless there are at least `count` labels and each has text and somewhere to show it.

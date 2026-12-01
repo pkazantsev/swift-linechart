@@ -7,6 +7,7 @@ import UIKit
 struct DynamicTypeTests {
     static let sizes: [UIContentSizeCategory] = [.large, .accessibilityLarge, .accessibilityExtraExtraLarge]
     static let widths: [CGFloat] = [343, 700]
+    private let dates = ["12/28", "12/29", "12/30", "12/31", "01/01", "01/02", "01/03"]
 
     /// What a redraw at another width has to move.
     private struct Geometry: Equatable {
@@ -15,17 +16,18 @@ struct DynamicTypeTests {
 
         @MainActor
         init(_ harness: ChartHarness) {
-            line = harness.polyline(of: harness.lineLayers.first)
+            line = harness.polyline(of: harness.lineLayer(0))
             xLabels = harness.xLabels.map(\.frame)
         }
     }
 
     /// A week of data, drawn after checking that the chart and every label really are at `size`.
-    private func drawn(size: UIContentSizeCategory, width: CGFloat) throws -> ChartHarness {
+    private func drawn(size: UIContentSizeCategory, width: CGFloat, height: CGFloat = 240) throws -> ChartHarness {
         let harness = ChartHarness(
             lines: [[0, 100, 400, 200, 600, 300, 500]],
-            xLabels: ["12/28", "12/29", "12/30", "12/31", "01/01", "01/02", "01/03"],
+            xLabels: dates,
             width: width,
+            height: height,
             contentSize: size
         )
         harness.draw()
@@ -45,6 +47,9 @@ struct DynamicTypeTests {
 
         try requireVisible(harness.yLabels, atLeast: 3)
         try requireVisible(harness.xLabels, atLeast: 2)
+        try requireFullWidth(harness.xLabels + harness.yLabels)
+        #expect(harness.yLabels.allSatisfy { $0.frame.height + 1 >= $0.font.lineHeight })
+        try harness.requireXLabelsNameTheirColumns(dates)
     }
 
     @Test("X labels don't overlap each other", arguments: sizes, widths)
@@ -129,19 +134,22 @@ struct DynamicTypeTests {
         }
     }
 
-    @Test("A chart that changes size redraws itself to fit")
-    func sizeChange() throws {
+    @Test(
+        "A chart that changes size redraws itself to fit",
+        arguments: [CGSize(width: 700, height: 240), CGSize(width: 343, height: 320)]
+    )
+    func sizeChange(to size: CGSize) throws {
         let harness = try drawn(size: .large, width: 343)
         let stale = Geometry(harness)
-        let fitted = Geometry(try drawn(size: .large, width: 700))
+        let fitted = Geometry(try drawn(size: .large, width: size.width, height: size.height))
         try #require(!fitted.line.isEmpty && !fitted.xLabels.isEmpty && fitted != stale)
 
-        harness.chart.frame.size.width = 700
+        harness.chart.frame.size = size
         harness.flush()
 
-        try #require(harness.chart.bounds.width == 700)
+        try #require(harness.chart.bounds.size == size)
         let resized = Geometry(harness)
-        // Either nothing moved, which is the known defect, or it is what a chart of this width draws.
+        // Either nothing moved, which is the known defect, or it is what a chart of this size draws.
         try #require(resized == stale || resized == fitted)
         withKnownIssue("Nothing asks for a redraw when the bounds change") {
             #expect(resized == fitted)

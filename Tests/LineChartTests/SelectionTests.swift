@@ -49,8 +49,10 @@ struct SelectionTests {
     @Test("With many columns a tap still selects the column under it")
     func tapWithManyColumns() throws {
         let harness = drawn(columns: 92)
-        // The first line's dot for column 60, where the finger would go.
-        let x = try #require(harness.dots.count == 184 ? harness.dots[60].frame.midX : nil)
+        // Where the dots of column 60 are, which is where the finger would go.
+        let columns = Set(harness.dots.map(\.frame.midX)).sorted()
+        try #require(columns.count == 92)
+        let x = columns[60]
 
         harness.tap(atX: x)
 
@@ -83,12 +85,16 @@ struct SelectionTests {
         harness.chart.dots.outerRadiusHighlighted = 12
         harness.draw()
 
+        /// Dot widths, left to right: two lines, so two dots per column.
+        func widths() -> [CGFloat] {
+            harness.dots.sorted { $0.frame.midX < $1.frame.midX }.map(\.frame.width)
+        }
         harness.chart.selectDataPoint(atIndex: 1)
-        let selected = harness.dots.map(\.frame.width)
+        let selected = widths()
         harness.chart.deselectDataPoint(atIndex: 1)
-        let deselected = harness.dots.map(\.frame.width)
+        let deselected = widths()
 
-        #expect(selected == [8, 12, 8, 8, 12, 8])
+        #expect(selected == [8, 8, 12, 12, 8, 8])
         #expect(deselected == [8, 8, 8, 8, 8, 8])
     }
 
