@@ -1,28 +1,70 @@
+import Testing
 import UIKit
 @testable import LineChart
 
-/// A chart of a given size, and what it drew.
+/// A chart on screen at a given size and text size, and what it drew.
 @MainActor
 struct ChartHarness {
     let chart: LineChart
     let delegate = DelegateSpy()
 
+    private let window: UIWindow
+    private let root = UIViewController()
+    private let host = UIViewController()
+
     /// - Parameter xLabels: `nil` gives every column a label like "03"; pass `[]` to leave the chart's
     ///   own default.
-    init(lines: [[CGFloat]], xLabels: [String]? = nil, width: CGFloat = 340, height: CGFloat = 240) {
+    init(
+        lines: [[CGFloat]],
+        xLabels: [String]? = nil,
+        width: CGFloat = 340,
+        height: CGFloat = 240,
+        contentSize: UIContentSizeCategory = .large
+    ) {
         chart = LineChart(frame: CGRect(x: 0, y: 0, width: width, height: height))
         chart.animation.enabled = false
         chart.area = false
         chart.chartInnerMargin = 8
         chart.y.axis.inset = 24
         chart.delegate = delegate
-        lines.forEach { chart.addLine($0) }
+        // The font the chart would have after launching at this text size: it only looks once.
+        chart.labelFont = Self.labelFont(at: contentSize)
+        for line in lines {
+            chart.addLine(line)
+        }
         chart.x.labels.values = xLabels ?? (0 ..< (lines.first?.count ?? 0)).map { String(format: "%02d", $0) }
+
+        window = UIWindow(frame: CGRect(x: 0, y: 0, width: 1024, height: 768))
+        window.rootViewController = root
+        root.addChild(host)
+        root.view.addSubview(host.view)
+        host.view.addSubview(chart)
+        window.isHidden = false
+        setContentSize(contentSize)
     }
 
-    /// Draws through the layer, as UIKit does on screen.
+    static func labelFont(at contentSize: UIContentSizeCategory) -> UIFont {
+        .preferredFont(
+            forTextStyle: .caption2,
+            compatibleWith: UITraitCollection(preferredContentSizeCategory: contentSize)
+        )
+    }
+
+    /// Changes the text size the chart inherits, as the system setting does.
+    func setContentSize(_ contentSize: UIContentSizeCategory) {
+        root.setOverrideTraitCollection(UITraitCollection(preferredContentSizeCategory: contentSize), forChild: host)
+        window.layoutIfNeeded()
+    }
+
+    /// Asks the chart to draw, and draws it.
     func draw() {
         chart.setNeedsDisplay()
+        flush()
+    }
+
+    /// Runs pending layout and whatever drawing the chart has asked for itself. Nothing if it hasn't.
+    func flush() {
+        window.layoutIfNeeded()
         chart.layer.displayIfNeeded()
     }
 
@@ -100,6 +142,28 @@ final class StubTouch: UITouch {
     }
 }
 
+/// Fails the test unless there are at least `count` labels and each has text and somewhere to show it.
+@MainActor
+func requireVisible(_ labels: [UILabel], atLeast count: Int, sourceLocation: SourceLocation = #_sourceLocation) throws {
+    try #require(labels.count >= count, sourceLocation: sourceLocation)
+    try #require(
+        labels.allSatisfy { !$0.isHidden && !$0.frame.isEmpty && $0.text?.isEmpty == false },
+        sourceLocation: sourceLocation
+    )
+}
+
+@MainActor
 func overlappingNeighbours(_ labels: [UILabel]) -> Int {
     zip(labels, labels.dropFirst()).filter { $0.frame.intersects($1.frame) }.count
+}
+
+/// The ends of the straight segments of a path, in order.
+func vertices(of path: CGPath?) -> [CGPoint] {
+    var points: [CGPoint] = []
+    path?.applyWithBlock { element in
+        if element.pointee.type == .moveToPoint || element.pointee.type == .addLineToPoint {
+            points.append(element.pointee.points[0])
+        }
+    }
+    return points
 }

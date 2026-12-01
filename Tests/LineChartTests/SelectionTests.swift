@@ -22,8 +22,8 @@ struct SelectionTests {
         #expect(harness.delegate.selections.map(\.yValues) == [[CGFloat(column), 1]])
     }
 
-    @Test("Tapping right of the chart selects the last column")
-    func tapRightOfChart() {
+    @Test("Tapping right of the plot selects the last column")
+    func tapRightOfPlot() {
         let harness = drawn(columns: 31)
 
         harness.tap(atX: harness.chart.bounds.maxX - 1)
@@ -31,26 +31,34 @@ struct SelectionTests {
         #expect(harness.delegate.selections.map(\.column) == [30])
     }
 
-    @Test("Tapping left of the chart, on the Y labels, selects the first column")
-    func tapLeftOfChart() {
+    @Test("Tapping left of the plot, on the Y labels, selects the first column")
+    func tapLeftOfPlot() throws {
         let harness = drawn(columns: 31)
 
         harness.tap(atX: 2)
 
+        try #require(harness.delegate.selections.count == 1)
+        let column = harness.delegate.selections[0].column
+        try #require(column <= 0)
         withKnownIssue("Only the upper bound is clamped: the delegate gets a negative column") {
-            #expect(harness.delegate.selections.map(\.column) == [0])
+            #expect(column == 0)
         }
     }
 
     @Test("With many columns a tap still selects the column under it")
-    func tapWithManyColumns() {
+    func tapWithManyColumns() throws {
         let harness = drawn(columns: 92)
-        let x = harness.x(ofColumn: 90)
+        // The first line's dot for column 60, where the finger would go.
+        let x = try #require(harness.dots.count == 184 ? harness.dots[60].frame.midX : nil)
 
         harness.tap(atX: x)
 
+        try #require(harness.delegate.selections.count == 1)
+        let column = harness.delegate.selections[0].column
+        // The touch scale is slightly too steep, so the error is a column or two to the right.
+        try #require((60 ... 62).contains(column))
         withKnownIssue("Touches are converted with a narrower scale than the one columns are drawn with") {
-            #expect(harness.delegate.selections.map(\.column) == [90])
+            #expect(column == 60)
         }
     }
 
@@ -90,8 +98,10 @@ struct SelectionTests {
             .compactMap { $0 as? CAShapeLayer }
             .first { $0.strokeColor == harness.chart.highlightLine.color.cgColor })
 
+        let box = try #require(line.path?.boundingBoxOfPath)
+        try #require(box.midX == 150 && box.width == 0)
         withKnownIssue("The path only moves between the two ends and never adds a segment") {
-            #expect((line.path?.boundingBoxOfPath.height ?? 0) > 0)
+            #expect(box.height > 0)
         }
     }
 }

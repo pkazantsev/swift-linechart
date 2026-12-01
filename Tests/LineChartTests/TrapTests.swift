@@ -12,16 +12,24 @@ struct TrapTests {
         ChartHarness(lines: [[5]]).draw()
     }
 
-    @Test("No lines at all", .disabled("Traps: the X scale is never set up"))
+    @Test("No lines at all", .disabled("Traps: the X ticks are force unwrapped before they exist"))
     func noLines() {
         ChartHarness(lines: []).draw()
     }
 
-    @Test("Cleared before it was ever drawn", .disabled("Traps: the X scale is never set up"))
+    @Test("Cleared before it was ever drawn", .disabled("Traps: the X ticks are force unwrapped before they exist"))
     func clearedBeforeDrawing() {
         let harness = ChartHarness(lines: [[1, 2]])
         harness.chart.clearAll()
         harness.draw()
+    }
+
+    @Test("Selecting a column before the first draw", .disabled("Traps: the X scale is still nil"))
+    func selectionBeforeDrawing() {
+        let harness = ChartHarness(lines: [[1, 2]])
+        harness.chart.selectDataPoint(atIndex: 0)
+        // The delegate must still be alive for the chart to work out where the column is.
+        #expect(harness.delegate.selections.count == 1)
     }
 
     @Test("An empty line", .disabled("Traps: the maximum of no values is force unwrapped"))
