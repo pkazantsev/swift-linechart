@@ -145,6 +145,9 @@ A known defect is a test wrapped in `withKnownIssue`: the run passes and reports
 makes that test fail until the wrapper is removed. Inputs that crash or hang the process are disabled
 tests in `TrapTests.swift`.
 
+[TESTING.md](TESTING.md) says how the tests themselves were checked (breakages, correct and wrong fixes) and how to
+write a known-issue test that recognises a fix.
+
 ## License
 
 MIT
