@@ -153,21 +153,31 @@ struct SelectionTests {
         }
     }
 
-    @Test("The selected column's dots grow until it is deselected")
+    @Test("The selected column's dots grow, circle and all, until it is deselected")
     func selectedDots() {
         let harness = drawn(columns: 3)
         harness.chart.dots.outerRadius = 8
         harness.chart.dots.outerRadiusHighlighted = 12
+        harness.chart.dots.innerRadius = 4
+        harness.chart.dots.innerRadiusHighlighted = 6
         harness.draw()
+        /// Each dot's width and its inner circle's, left to right: two lines, so two dots per column.
+        func sizes() -> [[CGFloat]] {
+            harness.dots.map { dot in
+                dot.layoutIfNeeded()
+                return [dot.frame.width, dot.sublayers?.last?.frame.width ?? 0]
+            }
+        }
+        let plain: [CGFloat] = [8, 4]
+        let large: [CGFloat] = [12, 6]
 
         harness.chart.selectDataPoint(atIndex: 1)
-        let selected = harness.dots.map(\.frame.width)
+        let selected = sizes()
         harness.chart.deselectDataPoint(atIndex: 1)
-        let deselected = harness.dots.map(\.frame.width)
+        let deselected = sizes()
 
-        // Left to right, two lines: two dots per column.
-        #expect(selected == [8, 8, 12, 12, 8, 8])
-        #expect(deselected == [8, 8, 8, 8, 8, 8])
+        #expect(selected == [plain, plain, large, large, plain, plain])
+        #expect(deselected == Array(repeating: plain, count: 6))
     }
 
     @Test("Dragging across the chart shows a line at the finger")
@@ -182,6 +192,17 @@ struct SelectionTests {
         withKnownIssue("The path only moves between the two ends and never adds a segment") {
             #expect(box.height > 0)
         }
+    }
+
+    @Test("The finger line can be turned off")
+    func highlightLineOff() {
+        let harness = drawn(columns: 7)
+        harness.chart.highlightLine.visible = false
+
+        harness.drag(toX: 150)
+
+        #expect(harness.highlightLine == nil)
+        #expect(harness.delegate.selections.count == 1)
     }
 
     @Test("The line leaves with the finger")

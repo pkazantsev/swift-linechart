@@ -81,6 +81,17 @@ struct DrawingTests {
         #expect(harness.lineLayers.count == 2)
     }
 
+    @Test("Lines and dots animate in unless animation is turned off", arguments: [true, false])
+    func animation(isOn: Bool) {
+        let harness = ChartHarness(lines: week)
+        harness.chart.animation.enabled = isOn
+
+        harness.draw()
+        let layers: [CALayer] = harness.lineLayers + harness.dots
+
+        #expect(layers.allSatisfy { ($0.animationKeys()?.isEmpty == false) == isOn })
+    }
+
     @Test("With room for them, every column has its label, centred on the column")
     func xLabelsAreCentredOnColumns() throws {
         let harness = ChartHarness(lines: week)
