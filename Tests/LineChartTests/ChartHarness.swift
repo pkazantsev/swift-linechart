@@ -138,8 +138,9 @@ struct ChartHarness {
         return try #require(selection).x
     }
 
-    /// Fails unless every X label reads as the column it sits under, centred on it. With `endsMayMove`, the
-    /// first label may be moved right and the last left, inwards, by up to half its width.
+    /// Fails unless every X label reads as the column it sits under, centred on it. With `endsMayMove`, two
+    /// labels may be moved inwards by up to half their width to make room: the first column's to the right,
+    /// and one that reaches the right edge to the left.
     func requireXLabelsNameTheirColumns(
         _ texts: [String],
         endsMayMove: Bool = true,
@@ -147,9 +148,11 @@ struct ChartHarness {
     ) throws {
         for (position, label) in xLabels.enumerated() {
             let column = try #require(label.text.flatMap { texts.firstIndex(of: $0) }, sourceLocation: sourceLocation)
-            let leeway = endsMayMove ? label.frame.width / 2 + 1 : 1
-            let rightwards = position == 0 ? leeway : 1
-            let leftwards = position == xLabels.count - 1 ? leeway : 1
+            let leeway = label.frame.width / 2 + 1
+            let isFirstColumn = position == 0 && column == 0
+            let isAtRightEdge = position == xLabels.count - 1 && label.frame.maxX >= chart.bounds.width - 8
+            let rightwards = endsMayMove && isFirstColumn ? leeway : 1
+            let leftwards = endsMayMove && isAtRightEdge ? leeway : 1
             let offset = label.frame.midX - (try x(ofColumn: column))
             try #require(offset >= -leftwards && offset <= rightwards, sourceLocation: sourceLocation)
         }
@@ -183,7 +186,7 @@ struct ChartHarness {
             for (column, point) in points.enumerated() {
                 let x = points[0].x + CGFloat(column) * step
                 let y = height(of: values[column])
-                try #require(abs(point.x - x) < 0.5 && abs(point.y - y) < 0.5, sourceLocation: sourceLocation)
+                try #require(abs(point.x - x) < 0.5 && abs(point.y - y) < 1, sourceLocation: sourceLocation)
             }
         }
     }

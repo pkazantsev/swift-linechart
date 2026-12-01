@@ -27,15 +27,24 @@ struct SelectionTests {
         #expect(abs(selection.x - x) < 0.5)
     }
 
-    @Test("A tap between two columns selects the nearer one", arguments: [-0.3, 0.3])
+    @Test("A tap between two columns selects and highlights the nearer one", arguments: [-0.3, 0.3])
     func tapBetweenColumns(fromColumnThree: CGFloat) throws {
         let harness = drawn(columns: 7)
+        harness.chart.dots.outerRadius = 8
+        harness.chart.dots.outerRadiusHighlighted = 12
+        harness.draw()
         try #require(harness.dotColumns.count == 7)
+        let column = harness.dotColumns[3]
         let step = harness.dotColumns[1] - harness.dotColumns[0]
 
-        harness.tap(atX: harness.dotColumns[3] + fromColumnThree * step)
+        harness.tap(atX: column + fromColumnThree * step)
 
-        #expect(harness.delegate.selections.map(\.column) == [3])
+        try #require(harness.delegate.selections.count == 1)
+        #expect(harness.delegate.selections[0].column == 3)
+        // The column's position, not the finger's.
+        #expect(abs(harness.delegate.selections[0].x - column) < 0.5)
+        // Left to right, two lines: two dots per column.
+        #expect(harness.dots.map(\.frame.width) == [8, 8, 8, 8, 8, 8, 12, 12, 8, 8, 8, 8, 8, 8])
     }
 
     @Test("A tap selects its column when dots are turned off")
@@ -214,6 +223,21 @@ struct SelectionTests {
 
         // Left to right, two lines: two dots per column.
         #expect(harness.dots.map(\.frame.width) == [8, 8, 8, 8, 12, 12])
+    }
+
+    /// The app adds a view to the chart, which lays it out again, to anchor its popover on a selection.
+    @Test("Laying the chart out again doesn't undo a selection")
+    func selectionSurvivesLayout() {
+        let harness = drawn(columns: 3)
+        harness.chart.dots.outerRadius = 8
+        harness.chart.dots.outerRadiusHighlighted = 12
+        harness.draw()
+        harness.chart.selectDataPoint(atIndex: 1)
+
+        harness.chart.addSubview(UIView())
+        harness.flush()
+
+        #expect(harness.dots.map(\.frame.width) == [8, 8, 12, 12, 8, 8])
     }
 
     @Test("The finger line follows the finger and stays on the plot")
