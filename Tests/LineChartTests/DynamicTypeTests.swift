@@ -9,18 +9,6 @@ struct DynamicTypeTests {
     static let widths: [CGFloat] = [343, 700]
     private let dates = ["12/28", "12/29", "12/30", "12/31", "01/01", "01/02", "01/03"]
 
-    /// What a redraw at another width has to move.
-    private struct Geometry: Equatable {
-        let line: [CGPoint]
-        let xLabels: [CGRect]
-
-        @MainActor
-        init(_ harness: ChartHarness) {
-            line = harness.polyline(of: harness.lineLayer(0))
-            xLabels = harness.xLabels.map(\.frame)
-        }
-    }
-
     /// A week of data, drawn after checking that the chart and every label really are at `size`.
     private func drawn(size: UIContentSizeCategory, width: CGFloat, height: CGFloat = 240) throws -> ChartHarness {
         let harness = ChartHarness(
@@ -113,24 +101,22 @@ struct DynamicTypeTests {
         }
     }
 
-    @Test("A text size change while the chart is on screen reaches the labels of both axes")
+    @Test("A text size change while the chart is on screen redraws it for that size")
     func textSizeChange() throws {
         let harness = try drawn(size: .large, width: 343)
-        let before = ChartHarness.labelFont(at: .large).pointSize
-        let after = ChartHarness.labelFont(at: .accessibilityExtraExtraLarge).pointSize
-        try #require(after > before)
+        let stale = harness.layout
+        let fitted = try drawn(size: .accessibilityExtraExtraLarge, width: 343).layout
+        try #require(fitted != stale)
 
         harness.setContentSize(.accessibilityExtraExtraLarge)
         harness.flush()
 
         try #require(harness.chart.traitCollection.preferredContentSizeCategory == .accessibilityExtraExtraLarge)
-        try requireVisible(harness.xLabels, atLeast: 2)
-        try requireVisible(harness.yLabels, atLeast: 3)
-        let sizes = fontSizes(harness)
-        // The known defect leaves every label as it was. A mix, or any other size, is something else.
-        try #require(sizes == [before] || sizes == [after])
+        let changed = harness.layout
+        // Either nothing changed, which is the known defect, or it is what a chart launched at this size draws.
+        try #require(changed == stale || changed == fitted)
         withKnownIssue("The font is resolved once, when the chart is created") {
-            #expect(sizes == [after])
+            #expect(changed == fitted)
         }
     }
 
@@ -140,15 +126,15 @@ struct DynamicTypeTests {
     )
     func sizeChange(to size: CGSize) throws {
         let harness = try drawn(size: .large, width: 343)
-        let stale = Geometry(harness)
-        let fitted = Geometry(try drawn(size: .large, width: size.width, height: size.height))
-        try #require(!fitted.line.isEmpty && !fitted.xLabels.isEmpty && fitted != stale)
+        let stale = harness.layout
+        let fitted = try drawn(size: .large, width: size.width, height: size.height).layout
+        try #require(!fitted.lines.isEmpty && !fitted.xLabels.isEmpty && fitted != stale)
 
         harness.chart.frame.size = size
         harness.flush()
 
         try #require(harness.chart.bounds.size == size)
-        let resized = Geometry(harness)
+        let resized = harness.layout
         // Either nothing moved, which is the known defect, or it is what a chart of this size draws.
         try #require(resized == stale || resized == fitted)
         withKnownIssue("Nothing asks for a redraw when the bounds change") {

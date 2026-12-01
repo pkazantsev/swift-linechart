@@ -136,6 +136,19 @@ struct ChartHarness {
         }
     }
 
+    /// Everything the chart shows. Take it before selecting anything: a selection resizes the dots.
+    var layout: ChartLayout {
+        func described(_ labels: [UILabel]) -> [ChartLayout.Label] {
+            labels.map { ChartLayout.Label(text: $0.text, fontSize: $0.font.pointSize, frame: $0.frame) }
+        }
+        return ChartLayout(
+            xLabels: described(xLabels),
+            yLabels: described(yLabels),
+            lines: chart.colors.indices.compactMap { series in lineLayer(series).map { polyline(of: $0) } },
+            dots: dots.map(\.frame).sorted { ($0.minX, $0.minY) < ($1.minX, $1.minY) }
+        )
+    }
+
     func tap(atX x: CGFloat) {
         chart.touchesEnded([StubTouch(at: CGPoint(x: x, y: chart.bounds.midY))], with: UIEvent())
     }
@@ -143,6 +156,20 @@ struct ChartHarness {
     func drag(toX x: CGFloat) {
         chart.touchesMoved([StubTouch(at: CGPoint(x: x, y: chart.bounds.midY))], with: UIEvent())
     }
+}
+
+/// What a chart shows, to compare one that changed with one drawn that way from the start.
+struct ChartLayout: Equatable {
+    struct Label: Equatable {
+        let text: String?
+        let fontSize: CGFloat
+        let frame: CGRect
+    }
+
+    let xLabels: [Label]
+    let yLabels: [Label]
+    let lines: [[CGPoint]]
+    let dots: [CGRect]
 }
 
 @MainActor

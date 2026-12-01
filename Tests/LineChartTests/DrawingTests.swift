@@ -108,6 +108,8 @@ struct DrawingTests {
         let layers = try #require(harness.chart.layer.sublayers?.count)
 
         let replacement: [[CGFloat]] = week.map { line in line.reversed().map { $0 * 10 } }
+        let fresh = ChartHarness(lines: replacement)
+        fresh.draw()
         harness.chart.clear()
         harness.flush()
         try #require(harness.lineLayers.isEmpty)
@@ -117,6 +119,7 @@ struct DrawingTests {
         harness.flush()
 
         #expect(harness.yTexts.last == "600")
+        #expect(harness.layout == fresh.layout)
         #expect(harness.lineLayers.count == 2)
         #expect(harness.chart.subviews.count == subviews)
         #expect(harness.chart.layer.sublayers?.count == layers)
@@ -135,6 +138,8 @@ struct DrawingTests {
         #expect(harness.lineLayers.isEmpty)
         #expect(harness.dots.isEmpty)
         #expect(harness.xLabels.isEmpty)
+        // The Y axis falls back to its range for no data.
+        #expect(harness.yTexts.last == "1")
     }
 
     @Test("Without custom values the X labels number the columns")
