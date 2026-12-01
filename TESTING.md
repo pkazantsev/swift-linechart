@@ -1,0 +1,54 @@
+# How the tests are checked
+
+The suite in `Tests/LineChartTests` runs in under a second. That tells you it passes, not that it is any good, so the tests were checked as well, by changing the chart and watching what the tests do. This page says what was checked, why, and how to do it again when the tests or the chart change.
+
+## Why not just unit tests
+
+The chart has known defects and will be changed on purpose (the layout for Dynamic Type, then fixes for the defects). So the tests have three promises to keep:
+
+1. **They pass on the chart as it is**, with each known defect recorded rather than hidden.
+2. **They fail when someone breaks the chart.**
+3. **They don't fail a correct fix.** A fix of a recorded defect should turn only its own `withKnownIssue` test red ("Known issue was not recorded"), and nothing else.
+
+A green run shows the first. The other two need the chart to change, so they were checked by changing it. Before this was done, 9 of the first 19 plausible wrong fixes passed the suite unnoticed: tests that checked a proxy (the last column's position for the plot's width), took their expectation from the thing under test (a line's columns from its own path) or accepted "nothing changed" for every case when one case had been fixed.
+
+## The checks
+
+Each is run on a copy of the package, on its own, with the whole suite.
+
+| Check | What is changed | The tests must |
+| --- | --- | --- |
+| **Breakages** | One behaviour of `LineChart.swift` broken at a time (a margin, a sign, a clamp, a removed call): about 85 of them | Fail. Only changes of appearance may survive. |
+| **Correct fixes** | A proper fix of each recorded defect and crash, one at a time. Where a defect has more than one reasonable fix (shortened values, small ranges, keeping the axes apart, scaling), each of them | Fail only in the wrapper of the defect fixed, with "Known issue was not recorded". A crash fix is applied with its disabled test enabled, and must pass. |
+| **Wrong fixes** | Plausible but wrong fixes of each defect, one at a time: hiding the chart instead of clearing it, dropping repeated labels instead of telling them apart, clamping the value passed to the delegate but not the position, fixing one branch of two, redrawing for only some changes, shrinking text to fit, shifting the line away from its dots | Fail for a reason other than the wrapper of the defect they claim to fix. |
+| **All fixes together** | Every correct fix and the planned Dynamic Type change, with every wrapper removed and every disabled test enabled | Pass in full. Run once with each way of writing shortened values and small ranges. |
+| **Repeats and environment** | The suite 15 times in a row (`-test-iterations 15`), and at the smallest and the largest text size with the simulator in dark mode | Pass every time. |
+
+A fix is written to keep the chart as it was where the defect isn't. For example `LinearScale` ignores where its range starts, and the chart adds the inner margin itself: a fix of the scale alone moves the plot by that margin, which `defaultMargins` rejects on purpose, so the fix has to change the chart's call sites too.
+
+## Writing a known-issue test
+
+The pattern the suite uses, so that a fix is recognised and a different change is not:
+
+* **Wrap only the claim the defect breaks**, in `withKnownIssue`, and check everything else outside it, so the wrapper can't swallow more than the defect.
+* **Allow only the two outcomes.** Before the wrapper, `#require` that the result is either what the defect gives today or what a fix gives: `try #require(label == expected || label == defect)`. Anything else is a new failure.
+* **A fix must be applied everywhere or not at all.** When several cases must change together (both directions of a text size change, growing and shrinking, each branch that draws the finger line), gather the outcomes and `#require` that all or none are fixed, then wrap "all". Otherwise a fix of one case looks like the defect in the others.
+* **Take expectations from a second part of the output, not from the part being judged.** A line's columns are compared with the dots and the delegate's positions, not with the line itself.
+* **Don't judge by a bound where a distance is meant.** The plot's width is the distance between the first and the last column, not where the last one is.
+
+## Doing it again
+
+Copy `Package.swift`, `linechart` and `Tests` to a scratch folder, make the change in the copy, and run
+
+```bash
+xcodebuild -workspace . -scheme LineChart -destination 'platform=iOS Simulator,name=iPad mini (A17 Pro),OS=26.5' test
+```
+
+for each change on its own. In the output, a correct fix shows only `Known issue was not recorded` lines, for the tests of the defect it fixes. A wrong fix shows a failure of another kind (`Expectation failed`, a `#require`), or has to be rejected by a new check. The scripts that drove the runs (a list of fixes, wrong fixes and breakages, applied by text replacement, on three simulators) were throwaway and are not kept here: they match the source's text and break with every edit of it.
+
+## What this does not cover
+
+* **Appearance.** Area fill, grid, axes, background, line width and the highlighted dot's colour can change unnoticed. Snapshot tests are meant to cover them.
+* **A text size change on iOS 17 and later.** UIKit redraws a view whose drawing read a changed trait by itself, so a fix that forgets to ask for the redraw passes here and fails on iOS 14 to 16. The layout change has to ask for the redraw explicitly.
+* **A few wrong fixes still pass.** They are listed in the pull request that added the suite, under Known limitations.
+* **iOS 14.5.** Nothing was run there. The tests depend on system font metrics, so they are pinned to one simulator runtime.
