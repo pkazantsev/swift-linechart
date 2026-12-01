@@ -151,55 +151,64 @@ struct DynamicTypeTests {
         }
     }
 
-    @Test(
-        "A text size change while the chart is on screen redraws it for that size",
-        arguments: [
-            (UIContentSizeCategory.large, UIContentSizeCategory.accessibilityExtraExtraLarge),
+    @Test("A text size change while the chart is on screen redraws it for that size")
+    func textSizeChange() throws {
+        let changes: [(from: UIContentSizeCategory, to: UIContentSizeCategory)] = [
+            (.large, .accessibilityExtraExtraLarge),
             (.accessibilityExtraExtraLarge, .large)
         ]
-    )
-    func textSizeChange(from old: UIContentSizeCategory, to new: UIContentSizeCategory) throws {
-        let harness = try drawn(size: old, width: 343)
-        let stale = harness.layout
-        let fitted = try drawn(size: new, width: 343).layout
-        try #require(fitted != stale)
+        var redrawn: [Bool] = []
+        for (old, new) in changes {
+            let harness = try drawn(size: old, width: 343)
+            let stale = harness.layout
+            let fitted = try drawn(size: new, width: 343).layout
+            try #require(fitted != stale)
 
-        harness.setContentSize(new)
-        harness.flush()
+            harness.setContentSize(new)
+            harness.flush()
 
-        try #require(harness.chart.traitCollection.preferredContentSizeCategory == new)
-        let changed = harness.layout
-        // Either nothing changed, which is the known defect, or it is what a chart launched at this size draws.
-        try #require(changed == stale || changed == fitted)
+            try #require(harness.chart.traitCollection.preferredContentSizeCategory == new)
+            let changed = harness.layout
+            // Either nothing changed, which is the known defect, or it is what a chart launched at this size draws.
+            try #require(changed == stale || changed == fitted)
+            redrawn.append(changed == fitted)
+        }
+        // A change that is noticed in one direction only is not a fix.
+        try #require(redrawn.allSatisfy { $0 } || redrawn.allSatisfy { !$0 })
         withKnownIssue("The font is resolved once, when the chart is created") {
-            #expect(changed == fitted)
+            #expect(redrawn.allSatisfy { $0 })
         }
     }
 
-    @Test(
-        "A chart that changes size redraws itself to fit",
-        arguments: [CGSize(width: 700, height: 240), CGSize(width: 343, height: 320), CGSize(width: 300, height: 200)]
-    )
-    func sizeChange(to size: CGSize) throws {
-        let harness = try drawn(size: .large, width: 343)
-        let stale = harness.layout
-        let fitted = try drawn(size: .large, width: size.width, height: size.height).layout
-        try #require(!fitted.lines.isEmpty && !fitted.xLabels.isEmpty && fitted != stale)
+    @Test("A chart that changes size redraws itself to fit")
+    func sizeChange() throws {
+        // Growing in width, in height, and shrinking in both.
+        let sizes = [CGSize(width: 700, height: 240), CGSize(width: 343, height: 320), CGSize(width: 300, height: 200)]
+        var redrawn: [Bool] = []
+        for size in sizes {
+            let harness = try drawn(size: .large, width: 343)
+            let stale = harness.layout
+            let fitted = try drawn(size: .large, width: size.width, height: size.height).layout
+            try #require(!fitted.lines.isEmpty && !fitted.xLabels.isEmpty && fitted != stale)
 
-        harness.chart.frame.size = size
-        harness.flush()
+            harness.chart.frame.size = size
+            harness.flush()
 
-        try #require(harness.chart.bounds.size == size)
-        let resized = harness.layout
-        // Either nothing moved, which is the known defect, or it is what a chart of this size draws.
-        try #require(resized == stale || resized == fitted)
-        withKnownIssue("Nothing asks for a redraw when the bounds change") {
-            #expect(resized == fitted)
+            try #require(harness.chart.bounds.size == size)
+            let resized = harness.layout
+            // Either nothing moved, which is the known defect, or it is what a chart of this size draws.
+            try #require(resized == stale || resized == fitted)
+            redrawn.append(resized == fitted)
+
+            // The app asks for one itself after a change of width.
+            harness.draw()
+
+            #expect(harness.layout == fitted)
         }
-
-        // The app asks for one itself after a change of width.
-        harness.draw()
-
-        #expect(harness.layout == fitted)
+        // A change that is noticed for some sizes only is not a fix.
+        try #require(redrawn.allSatisfy { $0 } || redrawn.allSatisfy { !$0 })
+        withKnownIssue("Nothing asks for a redraw when the bounds change") {
+            #expect(redrawn.allSatisfy { $0 })
+        }
     }
 }
