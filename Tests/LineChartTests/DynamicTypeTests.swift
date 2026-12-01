@@ -64,7 +64,7 @@ struct DynamicTypeTests {
     func labelsStayInside(size: UIContentSizeCategory, width: CGFloat) {
         let harness = drawn(size: size, width: width)
 
-        withKnownIssue("The right and top margins don't depend on the label size") {
+        withKnownIssue("The right margin doesn't depend on the label size") {
             #expect((harness.xLabels + harness.yLabels).allSatisfy { harness.chart.bounds.contains($0.frame) })
         } when: {
             size.isAccessibilityCategory
