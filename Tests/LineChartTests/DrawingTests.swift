@@ -8,29 +8,36 @@ import UIKit
 struct DrawingTests {
     private let week: [[CGFloat]] = [[0, 10, 40, 20, 60, 30, 50], [5, 5, 15, 10, 30, 20, 10]]
 
+    /// Checks each line against the plot's scale as the Y labels show it: they are drawn apart from the lines.
+    private func expectLines(of harness: ChartHarness, toPlot data: [[CGFloat]]) throws {
+        let layers = harness.lineLayers
+        try #require(layers.map(\.strokeColor) == harness.chart.colors.prefix(data.count).map(\.cgColor))
+        try requireVisible(harness.yLabels, atLeast: 3)
+        let ticks = try harness.yLabels.map { label in
+            (value: CGFloat(try #require(label.text.flatMap(Double.init))), y: label.frame.midY)
+        }
+        let bottom = ticks[0]
+        let top = ticks[ticks.count - 1]
+        try #require(top.value > bottom.value && bottom.y - top.y > 100)
+        let pointsPerUnit = (bottom.y - top.y) / (top.value - bottom.value)
+
+        for (layer, values) in zip(layers, data) {
+            let points = vertices(of: layer.path)
+            try #require(points.count == values.count)
+            for (column, point) in points.enumerated() {
+                #expect(abs(point.x - harness.x(ofColumn: column)) < 0.5)
+                #expect(abs(point.y - (bottom.y - (values[column] - bottom.value) * pointsPerUnit)) < 0.5)
+            }
+        }
+    }
+
     @Test("Each line runs through its values, in its own colour")
     func linesPlotTheData() throws {
         let harness = ChartHarness(lines: week)
 
         harness.draw()
-        let layers = harness.lineLayers
-        try #require(layers.map(\.strokeColor) == harness.chart.colors.prefix(2).map(\.cgColor))
-        let columns = (0 ..< 7).map { harness.x(ofColumn: $0) }
-        let first = vertices(of: layers[0].path)
-        try #require(first.count == 7)
-        // The first line starts at 0 and peaks at 60, which gives the vertical scale.
-        let zero = first[0].y
-        let pointsPerUnit = (zero - first[4].y) / 60
-        try #require(pointsPerUnit > 1)
 
-        for (layer, values) in zip(layers, week) {
-            let points = vertices(of: layer.path)
-            try #require(points.count == values.count)
-            for (column, point) in points.enumerated() {
-                #expect(abs(point.x - columns[column]) < 0.5)
-                #expect(abs(point.y - (zero - values[column] * pointsPerUnit)) < 0.5)
-            }
-        }
+        try expectLines(of: harness, toPlot: week)
     }
 
     @Test("With room for them, every column has its label, centred on the column")
@@ -99,14 +106,18 @@ struct DrawingTests {
         let subviews = harness.chart.subviews.count
         let layers = try #require(harness.chart.layer.sublayers?.count)
 
+        let replacement: [[CGFloat]] = week.map { line in line.reversed().map { $0 * 10 } }
         harness.chart.clear()
-        week.forEach { line in harness.chart.addLine(line.map { $0 * 10 }) }
+        for line in replacement {
+            harness.chart.addLine(line)
+        }
         harness.flush()
 
         #expect(harness.yTexts.last == "600")
         #expect(harness.lineLayers.count == 2)
         #expect(harness.chart.subviews.count == subviews)
         #expect(harness.chart.layer.sublayers?.count == layers)
+        try expectLines(of: harness, toPlot: replacement)
     }
 
     @Test("Clearing redraws without the lines, dots and X labels")
@@ -130,8 +141,10 @@ struct DrawingTests {
         harness.draw()
 
         try #require(harness.xLabels.compactMap(\.text) == ["0", "1", "2"])
+        let widths = harness.xLabels.map(\.frame.width)
+        try #require(widths.allSatisfy { $0 == 0 } || widths.allSatisfy { $0 > 0 })
         withKnownIssue("The label width is measured from the custom values only, so it is zero") {
-            #expect(harness.xLabels.allSatisfy { $0.frame.width > 0 })
+            #expect(widths.allSatisfy { $0 > 0 })
         }
     }
 }

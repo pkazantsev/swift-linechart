@@ -8,7 +8,20 @@ struct DynamicTypeTests {
     static let sizes: [UIContentSizeCategory] = [.large, .accessibilityLarge, .accessibilityExtraExtraLarge]
     static let widths: [CGFloat] = [343, 700]
 
-    private func drawn(size: UIContentSizeCategory, width: CGFloat) -> ChartHarness {
+    /// What a redraw at another width has to move.
+    private struct Geometry: Equatable {
+        let line: [CGPoint]
+        let xLabels: [CGRect]
+
+        @MainActor
+        init(_ harness: ChartHarness) {
+            line = vertices(of: harness.lineLayers.first?.path)
+            xLabels = harness.xLabels.map(\.frame)
+        }
+    }
+
+    /// A week of data, drawn after checking that the chart and every label really are at `size`.
+    private func drawn(size: UIContentSizeCategory, width: CGFloat) throws -> ChartHarness {
         let harness = ChartHarness(
             lines: [[0, 100, 400, 200, 600, 300, 500]],
             xLabels: ["12/28", "12/29", "12/30", "12/31", "01/01", "01/02", "01/03"],
@@ -16,13 +29,19 @@ struct DynamicTypeTests {
             contentSize: size
         )
         harness.draw()
+        try #require(harness.chart.traitCollection.preferredContentSizeCategory == size)
+        try #require(fontSizes(harness) == [ChartHarness.labelFont(at: size).pointSize])
         return harness
+    }
+
+    private func fontSizes(_ harness: ChartHarness) -> Set<CGFloat> {
+        Set((harness.xLabels + harness.yLabels).map(\.font.pointSize))
     }
 
     /// Three Y and two X labels are the fewest the chart should ever thin itself to at these sizes.
     @Test("Both axes keep enough labels to be read", arguments: sizes, widths)
     func enoughLabels(size: UIContentSizeCategory, width: CGFloat) throws {
-        let harness = drawn(size: size, width: width)
+        let harness = try drawn(size: size, width: width)
 
         try requireVisible(harness.yLabels, atLeast: 3)
         try requireVisible(harness.xLabels, atLeast: 2)
@@ -30,7 +49,7 @@ struct DynamicTypeTests {
 
     @Test("X labels don't overlap each other", arguments: sizes, widths)
     func xLabelsDoNotOverlap(size: UIContentSizeCategory, width: CGFloat) throws {
-        let harness = drawn(size: size, width: width)
+        let harness = try drawn(size: size, width: width)
         try requireVisible(harness.xLabels, atLeast: 2)
 
         #expect(overlappingNeighbours(harness.xLabels) == 0)
@@ -38,11 +57,17 @@ struct DynamicTypeTests {
 
     @Test("Y labels don't overlap each other", arguments: sizes, widths)
     func yLabelsDoNotOverlap(size: UIContentSizeCategory, width: CGFloat) throws {
-        let harness = drawn(size: size, width: width)
+        let harness = try drawn(size: size, width: width)
         try requireVisible(harness.yLabels, atLeast: 2)
+        let atDefaultSize = try drawn(size: .large, width: width)
+        let overlaps = overlappingNeighbours(harness.yLabels)
+        // The known defect: the same ticks as at the default size, each centred where it was there.
+        let sameTicks = harness.yTexts == atDefaultSize.yTexts
+            && zip(harness.yLabels, atDefaultSize.yLabels).allSatisfy { abs($0.frame.midY - $1.frame.midY) < 1 }
+        try #require(overlaps == 0 || sameTicks)
 
         withKnownIssue("Every tick is labelled whatever the label height") {
-            #expect(overlappingNeighbours(harness.yLabels) == 0)
+            #expect(overlaps == 0)
         } when: {
             size.isAccessibilityCategory
         }
@@ -50,8 +75,10 @@ struct DynamicTypeTests {
 
     @Test("X labels get the height their text needs", arguments: sizes, widths)
     func xLabelHeight(size: UIContentSizeCategory, width: CGFloat) throws {
-        let harness = drawn(size: size, width: width)
+        let harness = try drawn(size: size, width: width)
         try requireVisible(harness.xLabels, atLeast: 2)
+        // The known defect: the height stays that of the 24 pt inset.
+        try #require(harness.xLabels.allSatisfy { $0.frame.height == 24 || $0.frame.height >= $0.font.lineHeight })
 
         withKnownIssue("The label height is the axis inset") {
             #expect(harness.xLabels.allSatisfy { $0.frame.height >= $0.font.lineHeight })
@@ -62,7 +89,7 @@ struct DynamicTypeTests {
 
     @Test("No label leaves the chart", arguments: sizes, widths)
     func labelsStayInside(size: UIContentSizeCategory, width: CGFloat) throws {
-        let harness = drawn(size: size, width: width)
+        let harness = try drawn(size: size, width: width)
         try requireVisible(harness.xLabels, atLeast: 2)
         try requireVisible(harness.yLabels, atLeast: 2)
         let bounds = harness.chart.bounds
@@ -70,8 +97,12 @@ struct DynamicTypeTests {
 
         #expect(all.allSatisfy { $0.frame.minX >= 0 && $0.frame.minY >= 0 && $0.frame.maxY <= bounds.maxY })
         #expect(harness.yLabels.allSatisfy { $0.frame.maxX <= bounds.maxX })
+        // The known defect: only the last X label overhangs, still centred on the last column.
+        let last = try #require(harness.xLabels.last)
+        try #require(harness.xLabels.dropLast().allSatisfy { $0.frame.maxX <= bounds.maxX })
+        try #require(last.frame.maxX <= bounds.maxX || abs(last.frame.midX - harness.x(ofColumn: 6)) <= 1)
         withKnownIssue("The right margin doesn't depend on the X label width") {
-            #expect(harness.xLabels.allSatisfy { $0.frame.maxX <= bounds.maxX })
+            #expect(last.frame.maxX <= bounds.maxX)
         } when: {
             size.isAccessibilityCategory
         }
@@ -79,39 +110,41 @@ struct DynamicTypeTests {
 
     @Test("A text size change while the chart is on screen reaches the labels of both axes")
     func textSizeChange() throws {
-        let harness = drawn(size: .large, width: 343)
+        let harness = try drawn(size: .large, width: 343)
         let before = ChartHarness.labelFont(at: .large).pointSize
         let after = ChartHarness.labelFont(at: .accessibilityExtraExtraLarge).pointSize
         try #require(after > before)
-        try #require((harness.xLabels + harness.yLabels).allSatisfy { $0.font.pointSize == before })
 
         harness.setContentSize(.accessibilityExtraExtraLarge)
         harness.flush()
 
         try #require(harness.chart.traitCollection.preferredContentSizeCategory == .accessibilityExtraExtraLarge)
         try requireVisible(harness.xLabels, atLeast: 2)
-        try requireVisible(harness.yLabels, atLeast: 2)
+        try requireVisible(harness.yLabels, atLeast: 3)
+        let sizes = fontSizes(harness)
+        // The known defect leaves every label as it was. A mix, or any other size, is something else.
+        try #require(sizes == [before] || sizes == [after])
         withKnownIssue("The font is resolved once, when the chart is created") {
-            #expect((harness.xLabels + harness.yLabels).allSatisfy { $0.font.pointSize == after })
+            #expect(sizes == [after])
         }
     }
 
     @Test("A chart that changes size redraws itself to fit")
     func sizeChange() throws {
-        let harness = drawn(size: .large, width: 343)
-        let endBefore = try #require(vertices(of: harness.lineLayers.first?.path).last?.x)
-        try #require(endBefore < 343)
+        let harness = try drawn(size: .large, width: 343)
+        let stale = Geometry(harness)
+        let fitted = Geometry(try drawn(size: .large, width: 700))
+        try #require(!fitted.line.isEmpty && !fitted.xLabels.isEmpty && fitted != stale)
 
         harness.chart.frame.size.width = 700
         harness.flush()
 
         try #require(harness.chart.bounds.width == 700)
-        try requireVisible(harness.xLabels, atLeast: 2)
-        let lineEnd = try #require(vertices(of: harness.lineLayers.first?.path).last?.x)
-        let lastLabel = try #require(harness.xLabels.last).frame.midX
+        let resized = Geometry(harness)
+        // Either nothing moved, which is the known defect, or it is what a chart of this width draws.
+        try #require(resized == stale || resized == fitted)
         withKnownIssue("Nothing asks for a redraw when the bounds change") {
-            #expect(lineEnd > 600)
-            #expect(lastLabel > 600)
+            #expect(resized == fitted)
         }
     }
 }

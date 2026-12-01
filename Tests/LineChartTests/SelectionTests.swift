@@ -39,7 +39,8 @@ struct SelectionTests {
 
         try #require(harness.delegate.selections.count == 1)
         let column = harness.delegate.selections[0].column
-        try #require(column <= 0)
+        // The touch is a few columns' width left of the first one.
+        try #require((-3 ... 0).contains(column))
         withKnownIssue("Only the upper bound is clamped: the delegate gets a negative column") {
             #expect(column == 0)
         }
@@ -63,13 +64,15 @@ struct SelectionTests {
     }
 
     @Test("Selecting without calling the delegate stays quiet")
-    func selectionWithoutDelegateCall() {
+    func selectionWithoutDelegateCall() throws {
         let harness = drawn(columns: 7)
 
         harness.chart.selectDataPoint(atIndex: 2, callDelegate: false)
 
+        let columns = harness.delegate.selections.map(\.column)
+        try #require(columns.isEmpty || columns == [2])
         withKnownIssue("callDelegate is ignored") {
-            #expect(harness.delegate.selections.isEmpty)
+            #expect(columns.isEmpty)
         }
     }
 

@@ -53,6 +53,9 @@ struct YAxisFormattingTests {
         try #require(harness.yTexts.last == String(largest))
         // One label per height: a repeated text isn't a label drawn twice.
         try #require(Set(harness.yLabels.map(\.frame.minY)).count == harness.yLabels.count)
+        // Whole numbers that never go down: anything else isn't the rounding.
+        let numbers = harness.yTexts.compactMap { Int($0) }
+        try #require(numbers.count == harness.yTexts.count && numbers == numbers.sorted())
 
         withKnownIssue("Tick values less than one apart are rounded to whole numbers when written") {
             #expect(Set(harness.yTexts).count == harness.yTexts.count)
