@@ -105,7 +105,8 @@ struct DynamicTypeTests {
         // The known defect: only the last X label overhangs, still centred on the last column.
         let last = try #require(harness.xLabels.last)
         try #require(harness.xLabels.dropLast().allSatisfy { $0.frame.maxX <= bounds.maxX })
-        try #require(last.frame.maxX <= bounds.maxX || abs(last.frame.midX - harness.x(ofColumn: 6)) <= 1)
+        let lastColumn = try harness.x(ofColumn: 6)
+        try #require(last.frame.maxX <= bounds.maxX || abs(last.frame.midX - lastColumn) <= 1)
         withKnownIssue("The right margin doesn't depend on the X label width") {
             #expect(last.frame.maxX <= bounds.maxX)
         } when: {

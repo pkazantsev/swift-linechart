@@ -132,16 +132,16 @@ struct ChartHarness {
     }
 
     /// Where the chart says a column is, learnt the way the app learns it: from the delegate.
-    func x(ofColumn column: Int) -> CGFloat {
+    func x(ofColumn column: Int) throws -> CGFloat {
         chart.selectDataPoint(atIndex: column)
-        return delegate.selections.removeLast().x
+        return try #require(delegate.selections.popLast()).x
     }
 
     /// Fails unless every X label reads as the column it sits under. One near an edge may be moved inwards.
     func requireXLabelsNameTheirColumns(_ texts: [String], sourceLocation: SourceLocation = #_sourceLocation) throws {
         for label in xLabels {
             let column = try #require(label.text.flatMap { texts.firstIndex(of: $0) }, sourceLocation: sourceLocation)
-            let centre = x(ofColumn: column)
+            let centre = try x(ofColumn: column)
             let half = label.frame.width / 2
             let moved = min(max(centre, half), chart.bounds.width - half)
             try #require(
