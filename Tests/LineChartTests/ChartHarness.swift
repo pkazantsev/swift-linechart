@@ -134,7 +134,8 @@ struct ChartHarness {
     /// Where the chart says a column is, learnt the way the app learns it: from the delegate.
     func x(ofColumn column: Int) throws -> CGFloat {
         chart.selectDataPoint(atIndex: column)
-        return try #require(delegate.selections.popLast()).x
+        let selection = delegate.selections.popLast()
+        return try #require(selection).x
     }
 
     /// Fails unless every X label reads as the column it sits under. One near an edge may be moved inwards.
