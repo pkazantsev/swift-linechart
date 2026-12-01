@@ -166,8 +166,7 @@ open class LineChart: UIView {
     override open func draw(_ rect: CGRect) {
         
         if removeAll {
-            let context = UIGraphicsGetCurrentContext()!
-            context.clear(rect)
+            UIGraphicsGetCurrentContext()?.clear(rect)
             return
         }
 
@@ -253,11 +252,11 @@ open class LineChart: UIView {
     /**
      * Handle touch events.
      */
-    private func handleTouchEvents(_ touches: Set<UITouch>, event: UIEvent) {
-        guard !dataStore.isEmpty else {
+    private func handleTouchEvents(_ touches: Set<UITouch>, event: UIEvent?) {
+        guard !dataStore.isEmpty, let touch = touches.first else {
             return
         }
-        let xValue = touches.first!.location(in: self).x
+        let xValue = touch.location(in: self).x
         let inverted = x.invert(xValue - chartMargins.left)
         var columnIndex = Int(round(inverted))
 
@@ -293,7 +292,7 @@ open class LineChart: UIView {
      * Listen on touch end event.
      */
     override open func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        handleTouchEvents(touches, event: event!)
+        handleTouchEvents(touches, event: event)
         if let highlightLayer = highlightShapeLayer {
             highlightLayer.removeFromSuperlayer()
         }
@@ -305,7 +304,7 @@ open class LineChart: UIView {
      * Listen on touch move event
      */
     override open func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        handleTouchEvents(touches, event: event!)
+        handleTouchEvents(touches, event: event)
     }
     
     
