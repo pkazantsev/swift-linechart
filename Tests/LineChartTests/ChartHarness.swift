@@ -165,7 +165,7 @@ struct ChartHarness {
     }
 
     /// Fails unless every line plots its values on the scale the Y labels show, which are drawn apart from
-    /// the lines, in columns that are evenly spaced.
+    /// the lines, in columns that are evenly spaced and where the dots are, if there are dots.
     func requireLines(toPlot data: [[CGFloat]], sourceLocation: SourceLocation = #_sourceLocation) throws {
         try #require(lineLayers.count == data.count, sourceLocation: sourceLocation)
         try requireVisible(yLabels, atLeast: 2, sourceLocation: sourceLocation)
