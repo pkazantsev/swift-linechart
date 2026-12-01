@@ -27,6 +27,17 @@ struct SelectionTests {
         #expect(abs(selection.x - x) < 0.5)
     }
 
+    @Test("A tap between two columns selects the nearer one", arguments: [-0.3, 0.3])
+    func tapBetweenColumns(fromColumnThree: CGFloat) throws {
+        let harness = drawn(columns: 7)
+        try #require(harness.dotColumns.count == 7)
+        let step = harness.dotColumns[1] - harness.dotColumns[0]
+
+        harness.tap(atX: harness.dotColumns[3] + fromColumnThree * step)
+
+        #expect(harness.delegate.selections.map(\.column) == [3])
+    }
+
     @Test("A tap selects its column when dots are turned off")
     func tapWithoutDots() throws {
         let harness = drawn(columns: 7)
