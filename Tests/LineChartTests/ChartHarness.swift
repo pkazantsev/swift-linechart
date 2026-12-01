@@ -92,8 +92,23 @@ struct ChartHarness {
             .filter { shape in chart.colors.contains { $0.cgColor == shape.strokeColor } }
     }
 
+    /// The dots, left to right and then top to bottom, whatever order their layers are in.
     var dots: [DotCALayer] {
-        (chart.layer.sublayers ?? []).compactMap { $0 as? DotCALayer }
+        (chart.layer.sublayers ?? [])
+            .compactMap { $0 as? DotCALayer }
+            .sorted { ($0.frame.midX, $0.frame.midY) < ($1.frame.midX, $1.frame.midY) }
+    }
+
+    /// Where each column's dots are drawn, left to right.
+    var dotColumns: [CGFloat] {
+        Set(dots.map(\.frame.midX)).sorted()
+    }
+
+    /// The line that follows the finger.
+    var highlightLine: CAShapeLayer? {
+        (chart.layer.sublayers ?? [])
+            .compactMap { $0 as? CAShapeLayer }
+            .first { $0.strokeColor == chart.highlightLine.color.cgColor }
     }
 
     /// The layer drawn in a series' colour, wherever it is in the stack.
@@ -145,7 +160,7 @@ struct ChartHarness {
             xLabels: described(xLabels),
             yLabels: described(yLabels),
             lines: chart.colors.indices.compactMap { series in lineLayer(series).map { polyline(of: $0) } },
-            dots: dots.map(\.frame).sorted { ($0.minX, $0.minY) < ($1.minX, $1.minY) }
+            dots: dots.map(\.frame)
         )
     }
 

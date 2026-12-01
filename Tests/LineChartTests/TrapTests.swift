@@ -2,7 +2,7 @@ import Testing
 import UIKit
 @testable import LineChart
 
-/// Inputs that currently stop the process, so they can't run even as known issues.
+/// Inputs that currently stop or hang the process, so they can't run even as known issues.
 /// Enable each one together with its fix.
 @MainActor
 @Suite("Inputs that must not trap")
@@ -27,9 +27,29 @@ struct TrapTests {
     @Test("Selecting a column before the first draw", .disabled("Traps: the X scale is still nil"))
     func selectionBeforeDrawing() {
         let harness = ChartHarness(lines: [[1, 2]])
-        harness.chart.selectDataPoint(atIndex: 0)
         // The delegate must still be alive for the chart to work out where the column is.
-        #expect(harness.delegate.selections.count == 1)
+        withExtendedLifetime(harness.delegate) {
+            harness.chart.selectDataPoint(atIndex: 0)
+        }
+    }
+
+    @Test("A touch before the first draw", .disabled("Traps: the X scale is still nil"))
+    func touchBeforeDrawing() {
+        ChartHarness(lines: [[1, 2]]).tap(atX: 100)
+    }
+
+    @Test("A Y grid count of zero", .disabled("Traps: a tick that isn't a number is converted to an integer"))
+    func zeroYGridCount() {
+        let harness = ChartHarness(lines: [[1, 5, 2]])
+        harness.chart.y.grid.count = 0
+        harness.draw()
+    }
+
+    @Test("An X grid count of zero", .disabled("Never returns: the X grid steps through values that aren't numbers"))
+    func zeroXGridCount() {
+        let harness = ChartHarness(lines: [[1, 5, 2]])
+        harness.chart.x.grid.count = 0
+        harness.draw()
     }
 
     @Test("An empty line", .disabled("Traps: the maximum of no values is force unwrapped"))

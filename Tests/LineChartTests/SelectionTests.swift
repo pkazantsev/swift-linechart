@@ -11,15 +11,77 @@ struct SelectionTests {
         return harness
     }
 
-    @Test("Tapping a column reports it with each line's value", arguments: 0 ..< 7)
-    func tapOnColumn(_ column: Int) {
+    @Test("Tapping a column reports it, where it is and each line's value", arguments: 0 ..< 7)
+    func tapOnColumn(_ column: Int) throws {
         let harness = drawn(columns: 7)
-        let x = harness.x(ofColumn: column)
+        try #require(harness.dotColumns.count == 7)
+        let x = harness.dotColumns[column]
 
         harness.tap(atX: x)
 
-        #expect(harness.delegate.selections.map(\.column) == [column])
-        #expect(harness.delegate.selections.map(\.yValues) == [[CGFloat(column), 1]])
+        try #require(harness.delegate.selections.count == 1)
+        let selection = harness.delegate.selections[0]
+        #expect(selection.column == column)
+        #expect(selection.yValues == [CGFloat(column), 1])
+        // The app points its popover there.
+        #expect(abs(selection.x - x) < 0.5)
+    }
+
+    @Test("A finger moving across the chart selects each column it reaches")
+    func dragging() throws {
+        let harness = drawn(columns: 7)
+        try #require(harness.dotColumns.count == 7)
+
+        for x in harness.dotColumns {
+            harness.drag(toX: x)
+        }
+
+        #expect(harness.delegate.selections.map(\.column) == Array(0 ..< 7))
+    }
+
+    @Test("Selecting past either end reports the values of the nearest column", arguments: [(-1, 0), (7, 6)])
+    func selectionPastTheEnds(index: Int, nearest: Int) {
+        let harness = drawn(columns: 7)
+
+        harness.chart.selectDataPoint(atIndex: index)
+
+        #expect(harness.delegate.selections.map(\.yValues) == [[CGFloat(nearest), 1]])
+    }
+
+    @Test("A touch on a cleared chart selects nothing")
+    func tapWithoutData() {
+        let harness = drawn(columns: 7)
+        harness.chart.clear()
+        harness.flush()
+
+        harness.tap(atX: 150)
+        harness.drag(toX: 150)
+
+        #expect(harness.delegate.selections.isEmpty)
+    }
+
+    @Test("A touch event without a touch selects nothing")
+    func eventWithoutTouch() {
+        let harness = drawn(columns: 7)
+
+        harness.chart.touchesEnded([], with: nil)
+        harness.chart.touchesMoved([], with: nil)
+
+        #expect(harness.delegate.selections.isEmpty)
+    }
+
+    @Test("The chart doesn't keep its delegate alive")
+    func weakDelegate() {
+        let chart = LineChart(frame: .zero)
+        weak var released: DelegateSpy?
+        do {
+            let delegate = DelegateSpy()
+            chart.delegate = delegate
+            released = delegate
+        }
+
+        #expect(released == nil)
+        #expect(chart.delegate == nil)
     }
 
     @Test("Tapping right of the plot selects the last column")
@@ -49,10 +111,9 @@ struct SelectionTests {
     @Test("With many columns a tap still selects the column under it")
     func tapWithManyColumns() throws {
         let harness = drawn(columns: 92)
-        // Where the dots of column 60 are, which is where the finger would go.
-        let columns = Set(harness.dots.map(\.frame.midX)).sorted()
-        try #require(columns.count == 92)
-        let x = columns[60]
+        // The finger goes where column 60 is drawn.
+        try #require(harness.dotColumns.count == 92)
+        let x = harness.dotColumns[60]
 
         harness.tap(atX: x)
 
@@ -87,7 +148,7 @@ struct SelectionTests {
 
         /// Dot widths, left to right: two lines, so two dots per column.
         func widths() -> [CGFloat] {
-            harness.dots.sorted { $0.frame.midX < $1.frame.midX }.map(\.frame.width)
+            harness.dots.map(\.frame.width)
         }
         harness.chart.selectDataPoint(atIndex: 1)
         let selected = widths()
@@ -103,14 +164,39 @@ struct SelectionTests {
         let harness = drawn(columns: 7)
 
         harness.drag(toX: 150)
-        let line = try #require(harness.chart.layer.sublayers?
-            .compactMap { $0 as? CAShapeLayer }
-            .first { $0.strokeColor == harness.chart.highlightLine.color.cgColor })
+        let line = try #require(harness.highlightLine)
 
         let box = line.convert(try #require(line.path?.boundingBoxOfPath), to: harness.chart.layer)
         try #require(box.midX == 150 && box.width == 0)
         withKnownIssue("The path only moves between the two ends and never adds a segment") {
             #expect(box.height > 0)
+        }
+    }
+
+    @Test("The line leaves with the finger")
+    func highlightLineRemoval() throws {
+        let harness = drawn(columns: 7)
+        harness.drag(toX: 150)
+        try #require(harness.highlightLine != nil)
+
+        harness.tap(atX: 150)
+
+        #expect(harness.highlightLine == nil)
+    }
+
+    @Test("A redraw removes a line left from a second drag")
+    func highlightLineAfterRedraw() throws {
+        let harness = drawn(columns: 7)
+        harness.drag(toX: 150)
+        harness.draw()
+        try #require(harness.highlightLine == nil)
+        harness.drag(toX: 150)
+        try #require(harness.highlightLine != nil)
+
+        harness.draw()
+
+        withKnownIssue("A line that is used again is no longer tracked for removal") {
+            #expect(harness.highlightLine == nil)
         }
     }
 }

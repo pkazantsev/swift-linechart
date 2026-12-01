@@ -43,6 +43,28 @@ struct YAxisFormattingTests {
         }
     }
 
+    /// Up to 5 000 or 5 000 000 the ticks are half a thousand or half a million apart.
+    @Test(
+        "A fraction of a thousand or million is shortened to its first decimal",
+        arguments: [
+            (5_000, 3, ["1K5", "1.5K"], "1K2"),
+            (5_000_000, 5, ["2M5", "2.5M"], "2M3")
+        ]
+    )
+    func shortenedFractions(largest: Int, tick: Int, accepted: [String], defect: String) throws {
+        let harness = ChartHarness(lines: [[0, CGFloat(largest)]])
+        harness.chart.shortenBigNumsOnYAxis = true
+
+        harness.draw()
+        try #require(harness.yLabels.count == 11)
+        let label = try #require(harness.yTexts.dropFirst(tick).first)
+
+        try #require(accepted.contains(label) || label == defect)
+        withKnownIssue("The digit after the suffix is not the first decimal") {
+            #expect(accepted.contains(label))
+        }
+    }
+
     @Test(
         "No two Y labels read the same",
         arguments: [

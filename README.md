@@ -142,7 +142,7 @@ xcodebuild -workspace . -scheme LineChart -destination 'platform=iOS Simulator,n
 ```
 
 A known defect is a test wrapped in `withKnownIssue`: the run passes and reports it. Fixing the defect
-makes that test fail until the wrapper is removed. Inputs that crash the process are disabled tests in
+makes that test fail until the wrapper is removed. Inputs that crash or hang the process are disabled tests in
 `TrapTests.swift`.
 
 ## License

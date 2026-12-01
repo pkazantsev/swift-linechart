@@ -35,8 +35,23 @@ struct DynamicTypeTests {
 
         try requireVisible(harness.yLabels, atLeast: 3)
         try requireVisible(harness.xLabels, atLeast: 2)
+    }
+
+    @Test("Labels are wide enough for their text, and Y labels tall enough", arguments: sizes, widths)
+    func wholeLabels(size: UIContentSizeCategory, width: CGFloat) throws {
+        let harness = try drawn(size: size, width: width)
+        try requireVisible(harness.xLabels, atLeast: 2)
+        try requireVisible(harness.yLabels, atLeast: 2)
+
         try requireFullWidth(harness.xLabels + harness.yLabels)
         #expect(harness.yLabels.allSatisfy { $0.frame.height + 1 >= $0.font.lineHeight })
+    }
+
+    @Test("X labels name the columns they sit under", arguments: sizes, widths)
+    func xLabelsNameColumns(size: UIContentSizeCategory, width: CGFloat) throws {
+        let harness = try drawn(size: size, width: width)
+        try requireVisible(harness.xLabels, atLeast: 2)
+
         try harness.requireXLabelsNameTheirColumns(dates)
     }
 
