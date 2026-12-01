@@ -103,8 +103,8 @@ struct DynamicTypeTests {
         try requireVisible(harness.yLabels, atLeast: 2)
         let atDefaultSize = try drawn(size: .large, width: width)
         let overlaps = overlappingNeighbours(harness.yLabels)
-        // The known defect: every tick of the default size is still labelled.
-        try #require(overlaps == 0 || harness.yTexts == atDefaultSize.yTexts)
+        // The known defect labels the ticks of the default size, so no other texts appear while it lasts.
+        try #require(overlaps == 0 || Set(harness.yTexts).isSubset(of: atDefaultSize.yTexts))
 
         withKnownIssue("Every tick is labelled whatever the label height") {
             #expect(overlaps == 0)

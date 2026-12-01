@@ -65,12 +65,20 @@ struct SelectionTests {
     }
 
     @Test("Selecting past either end reports the values of the nearest column", arguments: [(-1, 0), (7, 6)])
-    func selectionPastTheEnds(index: Int, nearest: Int) {
+    func selectionPastTheEnds(index: Int, nearest: Int) throws {
         let harness = drawn(columns: 7)
+        try #require(harness.dotColumns.count == 7)
 
         harness.chart.selectDataPoint(atIndex: index)
 
-        #expect(harness.delegate.selections.map(\.yValues) == [[CGFloat(nearest), 1]])
+        try #require(harness.delegate.selections.count == 1)
+        let selection = harness.delegate.selections[0]
+        #expect(selection.yValues == [CGFloat(nearest), 1])
+        // The position is the nearest column's, or where that index would be if the columns carried on.
+        let column = harness.dotColumns[nearest]
+        let step = harness.dotColumns[1] - harness.dotColumns[0]
+        let carriedOn = column + CGFloat(index - nearest) * step
+        #expect(abs(selection.x - column) < 0.5 || abs(selection.x - carriedOn) < 0.5)
     }
 
     @Test("A touch on a cleared chart selects nothing")

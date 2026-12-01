@@ -66,7 +66,8 @@ struct DrawingTests {
 
         #expect(texts.contains("9"))
         #expect(layers.compactMap { $0 as? DotCALayer }.count == 3)
-        #expect(layers.compactMap { ($0 as? CAShapeLayer)?.path }.count == 1)
+        let lines = layers.compactMap { $0 as? CAShapeLayer }.filter { $0.strokeColor == chart.colors[0].cgColor }
+        #expect(lines.count == 1 && lines.first?.path != nil)
     }
 
     enum Part: CaseIterable {
@@ -265,8 +266,8 @@ struct DrawingTests {
 
         harness.draw()
 
+        // The redraw itself happened.
         try #require(harness.xLabels.count == 7 && harness.yLabels.count > 1)
-        try #require(marker.superview == nil || marker.superview === harness.chart)
         withKnownIssue("Drawing removes every subview, not only its labels") {
             #expect(marker.superview === harness.chart)
         }

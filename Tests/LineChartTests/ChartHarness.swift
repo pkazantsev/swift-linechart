@@ -139,7 +139,7 @@ struct ChartHarness {
     }
 
     /// Fails unless every X label reads as the column it sits under, centred on it. With `endsMayMove`, the
-    /// first and last labels may be moved by up to half their width to make room.
+    /// first label may be moved right and the last left, inwards, by up to half its width.
     func requireXLabelsNameTheirColumns(
         _ texts: [String],
         endsMayMove: Bool = true,
@@ -147,10 +147,11 @@ struct ChartHarness {
     ) throws {
         for (position, label) in xLabels.enumerated() {
             let column = try #require(label.text.flatMap { texts.firstIndex(of: $0) }, sourceLocation: sourceLocation)
-            let isEnd = position == 0 || position == xLabels.count - 1
-            let leeway = endsMayMove && isEnd ? label.frame.width / 2 + 1 : 1
-            let offset = abs(label.frame.midX - (try x(ofColumn: column)))
-            try #require(offset <= leeway, sourceLocation: sourceLocation)
+            let leeway = endsMayMove ? label.frame.width / 2 + 1 : 1
+            let rightwards = position == 0 ? leeway : 1
+            let leftwards = position == xLabels.count - 1 ? leeway : 1
+            let offset = label.frame.midX - (try x(ofColumn: column))
+            try #require(offset >= -leftwards && offset <= rightwards, sourceLocation: sourceLocation)
         }
     }
 
@@ -167,6 +168,13 @@ struct ChartHarness {
         let top = ticks[ticks.count - 1]
         try #require(top.value > bottom.value && bottom.y - top.y > 50, sourceLocation: sourceLocation)
         let pointsPerUnit = (bottom.y - top.y) / (top.value - bottom.value)
+        /// Where the scale puts a value.
+        func height(of value: CGFloat) -> CGFloat {
+            bottom.y - (value - bottom.value) * pointsPerUnit
+        }
+        for tick in ticks {
+            try #require(abs(tick.y - height(of: tick.value)) < 1, sourceLocation: sourceLocation)
+        }
 
         for (series, values) in data.enumerated() {
             let points = polyline(of: lineLayer(series))
@@ -174,7 +182,7 @@ struct ChartHarness {
             let step = (points[values.count - 1].x - points[0].x) / CGFloat(values.count - 1)
             for (column, point) in points.enumerated() {
                 let x = points[0].x + CGFloat(column) * step
-                let y = bottom.y - (values[column] - bottom.value) * pointsPerUnit
+                let y = height(of: values[column])
                 try #require(abs(point.x - x) < 0.5 && abs(point.y - y) < 0.5, sourceLocation: sourceLocation)
             }
         }
