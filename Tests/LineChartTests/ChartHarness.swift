@@ -193,6 +193,11 @@ struct ChartHarness {
                 let x = points[0].x + CGFloat(column) * step
                 let y = height(of: values[column])
                 try #require(abs(point.x - x) < 0.5 && abs(point.y - y) < 1, sourceLocation: sourceLocation)
+                // The dots mark the columns, so the line has to run through them too.
+                try #require(
+                    dots.isEmpty || dots.contains { abs($0.frame.midX - point.x) < 0.5 && abs($0.frame.midY - point.y) < 1 },
+                    sourceLocation: sourceLocation
+                )
             }
         }
     }

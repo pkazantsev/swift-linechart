@@ -283,15 +283,23 @@ struct SelectionTests {
     @Test("Dragging across the chart shows a line at the finger")
     func highlightLine() throws {
         let harness = drawn(columns: 7)
+        var reachesDown: [Bool] = []
 
-        harness.drag(toX: 150)
-        let line = try #require(harness.highlightLine)
+        // The first drag creates the line and the others move it.
+        for x: CGFloat in [150, 200, 120] {
+            harness.drag(toX: x)
+            let line = try #require(harness.highlightLine)
 
-        let box = line.convert(try #require(line.path?.boundingBoxOfPath), to: harness.chart.layer)
-        try #require(box.midX == 150 && box.width == 0)
-        withKnownIssue("The path only moves between the two ends and never adds a segment") {
+            let box = line.convert(try #require(line.path?.boundingBoxOfPath), to: harness.chart.layer)
+            try #require(box.midX == x && box.width == 0)
             // Most of the way down the plot, and not beyond the chart.
-            #expect(box.height > 100 && box.minY >= 0 && box.maxY <= harness.chart.bounds.maxY)
+            reachesDown.append(box.height > 100 && box.minY >= 0 && box.maxY <= harness.chart.bounds.maxY)
+        }
+
+        // A line that shows for the first drag only is not a fix.
+        try #require(reachesDown.allSatisfy { $0 } || reachesDown.allSatisfy { !$0 })
+        withKnownIssue("The path only moves between the two ends and never adds a segment") {
+            #expect(reachesDown.allSatisfy { $0 })
         }
     }
 

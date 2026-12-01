@@ -17,7 +17,8 @@ struct DrawingTests {
         try harness.requireLines(toPlot: week)
     }
 
-    /// The layout change must leave the chart as it is at the default text size.
+    /// The layout change must leave the chart as it is at the default text size. So must a fix of `LinearScale`:
+    /// the chart adds the inner margin itself, and a scale that honours its range start would add it twice.
     @Test("At the default text size the plot keeps its margins and ticks")
     func defaultMargins() throws {
         let harness = ChartHarness(lines: week)
@@ -302,6 +303,7 @@ struct DrawingTests {
         // The known defect gives every label no width. Labels that have one must be readable ones.
         try #require(hasWidths || widths.allSatisfy { $0 == 0 })
         if hasWidths {
+            try requireVisible(harness.xLabels, atLeast: 2)
             try requireFullWidth(harness.xLabels)
             #expect(overlappingNeighbours(harness.xLabels) == 0)
         }
