@@ -46,9 +46,23 @@ xcodebuild -workspace . -scheme LineChart -destination 'platform=iOS Simulator,n
 
 for each change on its own. In the output, a correct fix shows only `Known issue was not recorded` lines, for the tests of the defect it fixes. A wrong fix shows a failure of another kind (`Expectation failed`, a `#require`), or has to be rejected by a new check. The scripts that drove the runs (a list of fixes, wrong fixes and breakages, applied by text replacement, on three simulators) were throwaway and are not kept here: they match the source's text and break with every edit of it.
 
+## Snapshots
+
+`SnapshotTests.swift` records what the chart looks like (swift-snapshot-testing, the version the app uses), for what the other tests can't see: area fill, grid, axes, background, line width and the colours of lines, dots and labels. The images are in `Tests/LineChartTests/__Snapshots__`:
+
+* the two report charts as the app sets them up, at the three report widths (343, 565 and 735 points) and three text sizes (large and two accessibility sizes), and a few charts that turn on everything the library can draw, a selected column, a bare chart and custom colours;
+* **today's drawing, defects included.** At the accessibility sizes the Y labels overlap and the X labels are cut off in the images; a fix changes them, and reading the new images next to the old ones is the review of that fix. Don't re-record to make a test pass: look at what changed first;
+* compared exactly (`precision: 1`), because a grid line or an axis is under one per cent of the pixels;
+* made on the iOS 26.5 simulator in US English. Another runtime draws text slightly differently and fails them.
+
+A missing image is recorded by a plain run, which fails; `RECORD_SNAPSHOTS=1` records every image again. The selected column's image is stored with a wider colour range than the others, because the highlighted dot's colour is lightened past what sRGB holds, and a viewer that ignores its colour profile shows the whole image muted.
+
+A fix that changes what the chart draws (keeping the axes apart, thinning the Y labels, the Dynamic Type layout) fails the snapshots it changes, on purpose: the correct-fix check above runs without them (`-skip-testing:LineChartTests/SnapshotTests`), and the images are re-recorded in the pull request of the fix, after reading them.
+
+The same breakages as above were run against the snapshots: the six that change appearance only (no area fill, no background, no grid, no axes, thicker lines, dots not lightened) are caught by them.
+
 ## What this does not cover
 
-* **Appearance.** Area fill, grid, axes, background, line width and the highlighted dot's colour can change unnoticed. Snapshot tests are meant to cover them.
 * **A text size change on iOS 17 and later.** UIKit redraws a view whose drawing read a changed trait by itself, so a fix that forgets to ask for the redraw passes here and fails on iOS 14 to 16. The layout change has to ask for the redraw explicitly.
 * **A few wrong fixes still pass.** They are listed in the pull request that added the suite, under Known limitations.
 * **iOS 14.5.** Nothing was run there. The tests depend on system font metrics, so they are pinned to one simulator runtime.
