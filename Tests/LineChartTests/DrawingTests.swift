@@ -82,13 +82,14 @@ struct DrawingTests {
     }
 
     @Test("Lines and dots animate in unless animation is turned off", arguments: [true, false])
-    func animation(isOn: Bool) {
+    func animation(isOn: Bool) throws {
         let harness = ChartHarness(lines: week)
         harness.chart.animation.enabled = isOn
 
         harness.draw()
         let layers: [CALayer] = harness.lineLayers + harness.dots
 
+        try #require(layers.count == 16)
         #expect(layers.allSatisfy { ($0.animationKeys()?.isEmpty == false) == isOn })
     }
 
