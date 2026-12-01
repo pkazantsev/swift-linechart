@@ -173,10 +173,15 @@ struct SelectionTests {
 
     @Test("Selecting without calling the delegate stays quiet")
     func selectionWithoutDelegateCall() throws {
-        let harness = drawn(columns: 7)
+        let harness = drawn(columns: 3)
+        harness.chart.dots.outerRadius = 8
+        harness.chart.dots.outerRadiusHighlighted = 12
+        harness.draw()
 
         harness.chart.selectDataPoint(atIndex: 2, callDelegate: false)
 
+        // The column is selected either way.
+        #expect(harness.dots.map(\.frame.width) == [8, 8, 8, 8, 12, 12])
         let columns = harness.delegate.selections.map(\.column)
         try #require(columns.isEmpty || columns == [2])
         withKnownIssue("callDelegate is ignored") {
@@ -240,6 +245,22 @@ struct SelectionTests {
         #expect(harness.dots.map(\.frame.width) == [8, 8, 12, 12, 8, 8])
     }
 
+    /// Not an appearance change: UIKit itself redraws the chart for one of those.
+    @Test("A change of width class keeps the selection")
+    func selectionSurvivesTraitChange() throws {
+        let harness = drawn(columns: 3)
+        harness.chart.dots.outerRadius = 8
+        harness.chart.dots.outerRadiusHighlighted = 12
+        harness.draw()
+        harness.chart.selectDataPoint(atIndex: 1)
+
+        harness.setContentSize(.large, widthClass: .compact)
+        harness.flush()
+
+        try #require(harness.chart.traitCollection.horizontalSizeClass == .compact)
+        #expect(harness.dots.map(\.frame.width) == [8, 8, 12, 12, 8, 8])
+    }
+
     @Test("The finger line follows the finger and stays on the plot")
     func highlightLinePosition() throws {
         let harness = drawn(columns: 7)
@@ -269,7 +290,8 @@ struct SelectionTests {
         let box = line.convert(try #require(line.path?.boundingBoxOfPath), to: harness.chart.layer)
         try #require(box.midX == 150 && box.width == 0)
         withKnownIssue("The path only moves between the two ends and never adds a segment") {
-            #expect(box.height > 0)
+            // Most of the way down the plot, and not beyond the chart.
+            #expect(box.height > 100 && box.minY >= 0 && box.maxY <= harness.chart.bounds.maxY)
         }
     }
 

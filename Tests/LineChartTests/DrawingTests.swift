@@ -236,6 +236,23 @@ struct DrawingTests {
         }
     }
 
+    @Test("A chart emptied with clearAll() draws what is added next")
+    func drawingAfterClearingAll() throws {
+        let harness = ChartHarness(lines: week)
+        harness.draw()
+        harness.chart.clearAll()
+        harness.flush()
+
+        for line in week {
+            harness.chart.addLine(line)
+        }
+        harness.flush()
+
+        #expect(!harness.chart.isHidden)
+        #expect(harness.xLabels.count == 7)
+        try harness.requireLines(toPlot: week)
+    }
+
     @Test("Laying a dot out again leaves it with one inner circle")
     func dotLayout() throws {
         let harness = ChartHarness(lines: week)
@@ -273,17 +290,24 @@ struct DrawingTests {
         }
     }
 
-    @Test("Without custom values the X labels number the columns")
-    func defaultXLabels() throws {
-        let harness = ChartHarness(lines: [[3, 4, 9]], xLabels: [])
+    @Test("Without custom values the X labels number the columns", arguments: [3, 60])
+    func defaultXLabels(columns: Int) throws {
+        let harness = ChartHarness(lines: [(0 ..< columns).map { CGFloat($0) }], xLabels: [])
 
         harness.draw()
 
-        try #require(harness.xLabels.compactMap(\.text) == ["0", "1", "2"])
+        try #require(harness.xLabels.count >= 2)
         let widths = harness.xLabels.map(\.frame.width)
-        try #require(widths.allSatisfy { $0 == 0 } || widths.allSatisfy { $0 > 0 })
+        let hasWidths = widths.allSatisfy { $0 > 0 }
+        // The known defect gives every label no width. Labels that have one must be readable ones.
+        try #require(hasWidths || widths.allSatisfy { $0 == 0 })
+        if hasWidths {
+            try requireFullWidth(harness.xLabels)
+            #expect(overlappingNeighbours(harness.xLabels) == 0)
+        }
+        try harness.requireXLabelsNameTheirColumns((0 ..< columns).map { String($0) })
         withKnownIssue("The label width is measured from the custom values only, so it is zero") {
-            #expect(widths.allSatisfy { $0 > 0 })
+            #expect(hasWidths)
         }
     }
 }

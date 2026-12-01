@@ -50,9 +50,13 @@ struct ChartHarness {
         )
     }
 
-    /// Changes the text size the chart inherits, as the system setting does.
-    func setContentSize(_ contentSize: UIContentSizeCategory) {
-        root.setOverrideTraitCollection(UITraitCollection(preferredContentSizeCategory: contentSize), forChild: host)
+    /// Changes the text size the chart inherits, as the system setting does, and optionally its width class.
+    func setContentSize(_ contentSize: UIContentSizeCategory, widthClass: UIUserInterfaceSizeClass = .regular) {
+        let traits = UITraitCollection(traitsFrom: [
+            UITraitCollection(preferredContentSizeCategory: contentSize),
+            UITraitCollection(horizontalSizeClass: widthClass)
+        ])
+        root.setOverrideTraitCollection(traits, forChild: host)
         window.layoutIfNeeded()
     }
 
@@ -140,7 +144,7 @@ struct ChartHarness {
 
     /// Fails unless every X label reads as the column it sits under, centred on it. With `endsMayMove`, two
     /// labels may be moved inwards by up to half their width to make room: the first column's to the right,
-    /// and one that reaches the right edge to the left.
+    /// and to the left the last one, if it reaches the right edge or is still against the last column.
     func requireXLabelsNameTheirColumns(
         _ texts: [String],
         endsMayMove: Bool = true,
@@ -150,7 +154,9 @@ struct ChartHarness {
             let column = try #require(label.text.flatMap { texts.firstIndex(of: $0) }, sourceLocation: sourceLocation)
             let leeway = label.frame.width / 2 + 1
             let isFirstColumn = position == 0 && column == 0
-            let isAtRightEdge = position == xLabels.count - 1 && label.frame.maxX >= chart.bounds.width - 8
+            let reachesItsColumn = try column == texts.count - 1 && label.frame.maxX >= x(ofColumn: column) - 1
+            let isAtRightEdge = position == xLabels.count - 1
+                && (reachesItsColumn || label.frame.maxX >= chart.bounds.width - 8)
             let rightwards = endsMayMove && isFirstColumn ? leeway : 1
             let leftwards = endsMayMove && isAtRightEdge ? leeway : 1
             let offset = label.frame.midX - (try x(ofColumn: column))

@@ -43,6 +43,8 @@ struct DynamicTypeTests {
 
         try requireFullWidth(harness.xLabels + harness.yLabels)
         #expect(harness.yLabels.allSatisfy { $0.frame.height + 1 >= $0.font.lineHeight })
+        // Shrinking the text to fit would undo the text size.
+        #expect((harness.xLabels + harness.yLabels).allSatisfy { !$0.adjustsFontSizeToFitWidth })
     }
 
     @Test("X labels name the columns they sit under", arguments: sizes, widths)
@@ -149,17 +151,23 @@ struct DynamicTypeTests {
         }
     }
 
-    @Test("A text size change while the chart is on screen redraws it for that size")
-    func textSizeChange() throws {
-        let harness = try drawn(size: .large, width: 343)
+    @Test(
+        "A text size change while the chart is on screen redraws it for that size",
+        arguments: [
+            (UIContentSizeCategory.large, UIContentSizeCategory.accessibilityExtraExtraLarge),
+            (.accessibilityExtraExtraLarge, .large)
+        ]
+    )
+    func textSizeChange(from old: UIContentSizeCategory, to new: UIContentSizeCategory) throws {
+        let harness = try drawn(size: old, width: 343)
         let stale = harness.layout
-        let fitted = try drawn(size: .accessibilityExtraExtraLarge, width: 343).layout
+        let fitted = try drawn(size: new, width: 343).layout
         try #require(fitted != stale)
 
-        harness.setContentSize(.accessibilityExtraExtraLarge)
+        harness.setContentSize(new)
         harness.flush()
 
-        try #require(harness.chart.traitCollection.preferredContentSizeCategory == .accessibilityExtraExtraLarge)
+        try #require(harness.chart.traitCollection.preferredContentSizeCategory == new)
         let changed = harness.layout
         // Either nothing changed, which is the known defect, or it is what a chart launched at this size draws.
         try #require(changed == stale || changed == fitted)
@@ -170,7 +178,7 @@ struct DynamicTypeTests {
 
     @Test(
         "A chart that changes size redraws itself to fit",
-        arguments: [CGSize(width: 700, height: 240), CGSize(width: 343, height: 320)]
+        arguments: [CGSize(width: 700, height: 240), CGSize(width: 343, height: 320), CGSize(width: 300, height: 200)]
     )
     func sizeChange(to size: CGSize) throws {
         let harness = try drawn(size: .large, width: 343)

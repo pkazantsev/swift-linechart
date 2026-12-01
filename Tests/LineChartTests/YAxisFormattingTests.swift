@@ -83,6 +83,10 @@ struct YAxisFormattingTests {
         let distinct = Set(harness.yTexts).count == harness.yTexts.count
         // Any other repetition than the known one is a new failure.
         try #require(distinct || harness.yTexts == defect)
+        // Labels that differ must also say where they are, which leaving out repeats would not.
+        if distinct {
+            try harness.requireLines(toPlot: [[0, CGFloat(largest)]])
+        }
 
         withKnownIssue("Tick values less than one apart are rounded to whole numbers when written") {
             #expect(distinct)
