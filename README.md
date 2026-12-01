@@ -132,6 +132,19 @@ lineChart.addLine([5, 4, 3, 6, 6, 7])
 ```
 
 
+## Tests
+
+The Swift package at the root exists for the tests (Swift Testing). The Xcode project sits next to it, so
+point `xcodebuild` at the folder:
+
+```bash
+xcodebuild -workspace . -scheme LineChart -destination 'platform=iOS Simulator,name=iPad mini (A17 Pro),OS=26.5' test
+```
+
+A known defect is a test wrapped in `withKnownIssue`: the run passes and reports it. Fixing the defect
+makes that test fail until the wrapper is removed. Inputs that crash the process are disabled tests in
+`TrapTests.swift`.
+
 ## License
 
 MIT
