@@ -22,7 +22,7 @@ struct DrawingTests {
         let pointsPerUnit = (bottom.y - top.y) / (top.value - bottom.value)
 
         for (layer, values) in zip(layers, data) {
-            let points = vertices(of: layer.path)
+            let points = harness.polyline(of: layer)
             try #require(points.count == values.count)
             for (column, point) in points.enumerated() {
                 #expect(abs(point.x - harness.x(ofColumn: column)) < 0.5)

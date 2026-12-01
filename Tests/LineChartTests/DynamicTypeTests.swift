@@ -15,8 +15,7 @@ struct DynamicTypeTests {
 
         @MainActor
         init(_ harness: ChartHarness) {
-            let layer = harness.lineLayers.first
-            line = vertices(of: layer?.path).compactMap { layer?.convert($0, to: harness.chart.layer) }
+            line = harness.polyline(of: harness.lineLayers.first)
             xLabels = harness.xLabels.map(\.frame)
         }
     }

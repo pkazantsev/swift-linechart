@@ -96,6 +96,21 @@ struct ChartHarness {
         (chart.layer.sublayers ?? []).compactMap { $0 as? DotCALayer }
     }
 
+    /// The line a layer shows, in the chart's coordinates: a starting point joined to each next one by a
+    /// straight segment. Empty if the path has any other shape.
+    func polyline(of layer: CAShapeLayer?) -> [CGPoint] {
+        var points: [CGPoint] = []
+        var connected = true
+        layer?.path?.applyWithBlock { element in
+            guard element.pointee.type == (points.isEmpty ? .moveToPoint : .addLineToPoint) else {
+                connected = false
+                return
+            }
+            points.append(element.pointee.points[0])
+        }
+        return connected ? points.compactMap { layer?.convert($0, to: chart.layer) } : []
+    }
+
     /// Where the chart says a column is, learnt the way the app learns it: from the delegate.
     func x(ofColumn column: Int) -> CGFloat {
         chart.selectDataPoint(atIndex: column)
@@ -155,15 +170,4 @@ func requireVisible(_ labels: [UILabel], atLeast count: Int, sourceLocation: Sou
 @MainActor
 func overlappingNeighbours(_ labels: [UILabel]) -> Int {
     zip(labels, labels.dropFirst()).filter { $0.frame.intersects($1.frame) }.count
-}
-
-/// The ends of the straight segments of a path, in order.
-func vertices(of path: CGPath?) -> [CGPoint] {
-    var points: [CGPoint] = []
-    path?.applyWithBlock { element in
-        if element.pointee.type == .moveToPoint || element.pointee.type == .addLineToPoint {
-            points.append(element.pointee.points[0])
-        }
-    }
-    return points
 }

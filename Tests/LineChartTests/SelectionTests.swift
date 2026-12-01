@@ -101,7 +101,7 @@ struct SelectionTests {
             .compactMap { $0 as? CAShapeLayer }
             .first { $0.strokeColor == harness.chart.highlightLine.color.cgColor })
 
-        let box = try #require(line.path?.boundingBoxOfPath)
+        let box = line.convert(try #require(line.path?.boundingBoxOfPath), to: harness.chart.layer)
         try #require(box.midX == 150 && box.width == 0)
         withKnownIssue("The path only moves between the two ends and never adds a segment") {
             #expect(box.height > 0)
