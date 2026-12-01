@@ -87,7 +87,6 @@ struct DrawingTests {
 
         harness.draw()
         try requireVisible(harness.xLabels, atLeast: 7)
-
         try requireFullWidth(harness.xLabels + harness.yLabels)
 
         let texts = ["00", "01", "02", "03", "04", "05", "06"]
@@ -234,6 +233,21 @@ struct DrawingTests {
         try #require(circles == 1 || circles == 3)
         withKnownIssue("Every layout pass adds a circle and removes none") {
             #expect(circles == 1)
+        }
+    }
+
+    /// The app adds one to anchor its popover.
+    @Test("A redraw keeps a view the chart's owner added")
+    func ownersViews() {
+        let harness = ChartHarness(lines: week)
+        harness.draw()
+        let marker = UIView()
+        harness.chart.addSubview(marker)
+
+        harness.draw()
+
+        withKnownIssue("Drawing removes every subview, not only its labels") {
+            #expect(marker.superview === harness.chart)
         }
     }
 

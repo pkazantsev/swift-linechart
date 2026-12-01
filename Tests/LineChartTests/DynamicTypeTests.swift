@@ -20,12 +20,9 @@ struct DynamicTypeTests {
         )
         harness.draw()
         try #require(harness.chart.traitCollection.preferredContentSizeCategory == size)
-        try #require(fontSizes(harness) == [ChartHarness.labelFont(at: size).pointSize])
+        let fontSizes = Set((harness.xLabels + harness.yLabels).map(\.font.pointSize))
+        try #require(fontSizes == [ChartHarness.labelFont(at: size).pointSize])
         return harness
-    }
-
-    private func fontSizes(_ harness: ChartHarness) -> Set<CGFloat> {
-        Set((harness.xLabels + harness.yLabels).map(\.font.pointSize))
     }
 
     /// Three Y and two X labels are the fewest the chart should ever thin itself to at these sizes.

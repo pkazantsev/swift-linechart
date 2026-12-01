@@ -33,7 +33,7 @@ struct ScaleTests {
     func offsetDomain() {
         let middle = LinearScale(domain: [10, 20], range: [0, 200]).invert()(100)
 
-        withKnownIssue("The start of the target range is ignored") {
+        withKnownIssue("Inverting ignores where the domain starts") {
             #expect(middle == 15)
         }
     }

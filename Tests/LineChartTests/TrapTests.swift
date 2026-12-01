@@ -5,7 +5,7 @@ import UIKit
 /// Inputs that currently stop or hang the process, so they can't run even as known issues.
 /// Enable each one together with its fix.
 @MainActor
-@Suite("Inputs that must not trap")
+@Suite("Inputs that must not crash or hang")
 struct TrapTests {
     @Test("A single data point", .disabled("Traps: the X tick step is zero"))
     func singlePoint() {

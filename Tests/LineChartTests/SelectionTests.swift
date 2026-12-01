@@ -27,6 +27,20 @@ struct SelectionTests {
         #expect(abs(selection.x - x) < 0.5)
     }
 
+    @Test("A tap selects its column when dots are turned off")
+    func tapWithoutDots() throws {
+        let harness = drawn(columns: 7)
+        try #require(harness.dotColumns.count == 7)
+        let x = harness.dotColumns[4]
+        harness.chart.dots.visible = false
+        harness.draw()
+        try #require(harness.dots.isEmpty)
+
+        harness.tap(atX: x)
+
+        #expect(harness.delegate.selections.map(\.column) == [4])
+    }
+
     @Test("A finger moving across the chart selects each column it reaches")
     func dragging() throws {
         let harness = drawn(columns: 7)
@@ -146,15 +160,12 @@ struct SelectionTests {
         harness.chart.dots.outerRadiusHighlighted = 12
         harness.draw()
 
-        /// Dot widths, left to right: two lines, so two dots per column.
-        func widths() -> [CGFloat] {
-            harness.dots.map(\.frame.width)
-        }
         harness.chart.selectDataPoint(atIndex: 1)
-        let selected = widths()
+        let selected = harness.dots.map(\.frame.width)
         harness.chart.deselectDataPoint(atIndex: 1)
-        let deselected = widths()
+        let deselected = harness.dots.map(\.frame.width)
 
+        // Left to right, two lines: two dots per column.
         #expect(selected == [8, 8, 12, 12, 8, 8])
         #expect(deselected == [8, 8, 8, 8, 8, 8])
     }
