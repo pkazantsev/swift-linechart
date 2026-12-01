@@ -249,7 +249,7 @@ struct DrawingTests {
         }
         harness.flush()
 
-        #expect(!harness.chart.isHidden)
+        #expect(!harness.chart.isHidden && harness.chart.alpha == 1 && harness.chart.superview != nil)
         #expect(harness.xLabels.count == 7)
         try harness.requireLines(toPlot: week)
     }
@@ -280,14 +280,24 @@ struct DrawingTests {
         let harness = ChartHarness(lines: week)
         harness.draw()
         let marker = UIView()
+        let note = UILabel()
         harness.chart.addSubview(marker)
+        harness.chart.addSubview(note)
+        // Another shape and ten times the values, as in "Drawing new data replaces what was drawn before".
+        let replacement: [[CGFloat]] = week.map { line in line.reversed().map { $0 * 10 } }
+        let fresh = ChartHarness(lines: replacement)
+        fresh.draw()
 
-        harness.draw()
+        harness.chart.clear()
+        for line in replacement {
+            harness.chart.addLine(line)
+        }
+        harness.flush()
 
-        // The redraw itself happened.
-        try #require(harness.xLabels.count == 7 && harness.yLabels.count > 1)
+        // The redraw itself happened, with the new data.
+        try #require(harness.layout == fresh.layout)
         withKnownIssue("Drawing removes every subview, not only its labels") {
-            #expect(marker.superview === harness.chart)
+            #expect(marker.superview === harness.chart && note.superview === harness.chart)
         }
     }
 
@@ -297,13 +307,15 @@ struct DrawingTests {
 
         harness.draw()
 
-        try #require(harness.xLabels.count >= 2)
+        // Three columns leave room for all of their labels.
+        try #require(harness.xLabels.count >= (columns == 3 ? 3 : 2))
         let widths = harness.xLabels.map(\.frame.width)
         let hasWidths = widths.allSatisfy { $0 > 0 }
         // The known defect gives every label no width. Labels that have one must be readable ones.
         try #require(hasWidths || widths.allSatisfy { $0 == 0 })
         if hasWidths {
             try requireVisible(harness.xLabels, atLeast: 2)
+            #expect(harness.xLabels.allSatisfy { $0.alpha == 1 && $0.frame.height >= $0.font.lineHeight })
             try requireFullWidth(harness.xLabels)
             #expect(overlappingNeighbours(harness.xLabels) == 0)
         }

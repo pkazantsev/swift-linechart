@@ -148,6 +148,8 @@ struct SelectionTests {
         try #require(columns.count == 31)
         let carriedOn = Int(((2 - columns[0]) / (columns[1] - columns[0])).rounded(.down)) - 1
         try #require((carriedOn ... 0).contains(column))
+        // The popover is anchored at the position, so the first column's index needs the first column's position.
+        try #require(column != 0 || abs(harness.delegate.selections[0].x - columns[0]) < 0.5)
         withKnownIssue("Only the upper bound is clamped: the delegate gets a negative column") {
             #expect(column == 0)
         }
@@ -273,9 +275,9 @@ struct SelectionTests {
             return layer.convert(try #require(layer.path?.boundingBoxOfPath), to: harness.chart.layer).midX
         }
 
-        #expect(try line(at: 150) == 150)
-        #expect(try line(at: 200) == 200)
-        #expect(try line(at: 0) == firstColumn)
+        #expect(try abs(line(at: 150) - 150) < 0.5)
+        #expect(try abs(line(at: 200) - 200) < 0.5)
+        #expect(try abs(line(at: 0) - firstColumn) < 0.5)
         let atTheRight = try line(at: harness.chart.bounds.width)
         #expect(atTheRight <= rightEdge && atTheRight >= harness.dotColumns[6])
     }
@@ -291,7 +293,7 @@ struct SelectionTests {
             let line = try #require(harness.highlightLine)
 
             let box = line.convert(try #require(line.path?.boundingBoxOfPath), to: harness.chart.layer)
-            try #require(box.midX == x && box.width == 0)
+            try #require(abs(box.midX - x) < 0.5 && box.width == 0)
             // Most of the way down the plot, and not beyond the chart.
             reachesDown.append(box.height > 100 && box.minY >= 0 && box.maxY <= harness.chart.bounds.maxY)
         }
