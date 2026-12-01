@@ -63,7 +63,10 @@ struct DynamicTypeTests {
         let firstColumn = try #require(points.first?.x)
         // The week starts at 0, the lowest value.
         let lowest = try #require(points.first?.y)
+        let lastColumn = try #require(points.last?.x)
 
+        // The labels take their room from the plot, not most of it.
+        #expect(lastColumn > harness.chart.bounds.width * 0.75)
         #expect(harness.yLabels.allSatisfy { $0.frame.maxX <= firstColumn })
         #expect(harness.xLabels.allSatisfy { $0.frame.minY >= lowest })
     }
