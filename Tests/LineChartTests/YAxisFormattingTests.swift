@@ -43,7 +43,8 @@ struct YAxisFormattingTests {
         }
     }
 
-    /// Up to 5 000 or 5 000 000 the ticks are half a thousand or half a million apart.
+    /// Up to 5 000 or 5 000 000 the ticks are half a thousand or half a million apart. The layout change keeps
+    /// the default text size as it is, so all eleven are there.
     @Test(
         "A fraction of a thousand or million is shortened to its first decimal",
         arguments: [

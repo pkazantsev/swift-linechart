@@ -3,7 +3,8 @@ import UIKit
 @testable import LineChart
 
 /// Inputs that currently stop or hang the process, so they can't run even as known issues.
-/// Enable each one together with its fix.
+/// Enable each one together with its fix, and add there what the chart should then show: these only
+/// check that the process survives.
 @MainActor
 @Suite("Inputs that must not crash or hang")
 struct TrapTests {

@@ -8,58 +8,65 @@ import UIKit
 struct DrawingTests {
     private let week: [[CGFloat]] = [[0, 10, 40, 20, 60, 30, 50], [5, 5, 15, 10, 30, 20, 10]]
 
-    /// Checks each line against the plot: its height against the scale the Y labels show, which are drawn
-    /// apart from the lines, and its columns against the space between those labels and the right inset.
-    private func expectLines(of harness: ChartHarness, toPlot data: [[CGFloat]]) throws {
-        try #require(harness.lineLayers.count == data.count)
-        let layers = try data.indices.map { try #require(harness.lineLayer($0)) }
-        try requireVisible(harness.yLabels, atLeast: 3)
-        let ticks = try harness.yLabels.map { label in
-            (value: CGFloat(try #require(label.text.flatMap(Double.init))), y: label.frame.midY)
-        }
-        let bottom = ticks[0]
-        let top = ticks[ticks.count - 1]
-        try #require(top.value > bottom.value && bottom.y - top.y > 100)
-        let pointsPerUnit = (bottom.y - top.y) / (top.value - bottom.value)
-        let labelsEnd = try #require(harness.yLabels.map(\.frame.maxX).max())
-        let plotEnd = harness.chart.bounds.width - harness.chart.x.axis.inset - harness.chart.chartInnerMargin
-
-        for (layer, values) in zip(layers, data) {
-            let points = harness.polyline(of: layer)
-            try #require(points.count == values.count && values.count > 1)
-            let step = (points[values.count - 1].x - points[0].x) / CGFloat(values.count - 1)
-            #expect(points[0].x > labelsEnd && points[0].x < labelsEnd + 20)
-            #expect(abs(points[values.count - 1].x - plotEnd) < 0.5)
-            for (column, point) in points.enumerated() {
-                #expect(abs(point.x - (points[0].x + CGFloat(column) * step)) < 0.5)
-                #expect(abs(point.y - (bottom.y - (values[column] - bottom.value) * pointsPerUnit)) < 0.5)
-            }
-        }
-    }
-
     @Test("Each line runs through its values across the plot, in its own colour")
     func linesPlotTheData() throws {
         let harness = ChartHarness(lines: week)
 
         harness.draw()
 
-        try expectLines(of: harness, toPlot: week)
+        try harness.requireLines(toPlot: week)
     }
 
-    @Test("A dot marks every point of every line")
+    /// The layout change must leave the chart as it is at the default text size.
+    @Test("At the default text size the plot keeps its margins and ticks")
+    func defaultMargins() throws {
+        let harness = ChartHarness(lines: week)
+
+        harness.draw()
+        let first = harness.polyline(of: harness.lineLayer(0))
+        try #require(first.count == 7)
+
+        // 0 and 60, the first line's first and fifth values, are the bottom and top of the scale.
+        #expect(first[0] == CGPoint(x: 31, y: 208))
+        #expect(abs(first[4].y - 32) < 0.5)
+        #expect(abs(first[6].x - 317) < 0.5)
+        #expect(harness.yTexts == (0 ... 12).map { String($0 * 5) })
+    }
+
+    @Test("A dot in its line's colour marks every point of every line")
     func dotsMarkThePoints() throws {
         let harness = ChartHarness(lines: week)
 
         harness.draw()
-        let points = week.indices
-            .flatMap { harness.polyline(of: harness.lineLayer($0)) }
-            .sorted { ($0.x, $0.y) < ($1.x, $1.y) }
-        let centres = harness.dots.map { CGPoint(x: $0.frame.midX, y: $0.frame.midY) }
+        try #require(harness.dots.count == 14)
 
-        try #require(points.count == 14 && centres.count == 14)
-        for (centre, point) in zip(centres, points) {
-            #expect(abs(centre.x - point.x) < 0.5 && abs(centre.y - point.y) < 0.5)
+        for series in week.indices {
+            let points = harness.polyline(of: harness.lineLayer(series))
+            try #require(points.count == 7)
+            for point in points {
+                let dot = try #require(harness.dots.first {
+                    abs($0.frame.midX - point.x) < 0.5 && abs($0.frame.midY - point.y) < 0.5
+                })
+                dot.layoutIfNeeded()
+                #expect(dot.sublayers?.first?.backgroundColor == harness.chart.colors[series].cgColor)
+                #expect(dot.backgroundColor == harness.chart.dots.color.cgColor)
+            }
         }
+    }
+
+    /// The other tests turn the area fill off and set margins and a font.
+    @Test("A chart with its default settings draws its data")
+    func defaultSettings() throws {
+        let chart = LineChart(frame: CGRect(x: 0, y: 0, width: 340, height: 240))
+        chart.addLine([3, 4, 9])
+
+        chart.layer.displayIfNeeded()
+        let layers = try #require(chart.layer.sublayers)
+        let texts = chart.subviews.compactMap { ($0 as? UILabel)?.text }
+
+        #expect(texts.contains("9"))
+        #expect(layers.compactMap { $0 as? DotCALayer }.count == 3)
+        #expect(layers.compactMap { ($0 as? CAShapeLayer)?.path }.count == 1)
     }
 
     enum Part: CaseIterable {
@@ -103,7 +110,7 @@ struct DrawingTests {
 
         let texts = ["00", "01", "02", "03", "04", "05", "06"]
         #expect(harness.xLabels.compactMap(\.text) == texts)
-        try harness.requireXLabelsNameTheirColumns(texts)
+        try harness.requireXLabelsNameTheirColumns(texts, endsMayMove: false)
     }
 
     @Test("X labels that would overlap the previous one are left out")
@@ -149,7 +156,7 @@ struct DrawingTests {
 
         #expect(harness.yTexts.first == "-40")
         #expect(harness.yTexts.last == "40")
-        try expectLines(of: harness, toPlot: [[-40, 0, 40]])
+        try harness.requireLines(toPlot: [[-40, 0, 40]])
     }
 
     @Test("A smaller grid count gives fewer Y labels")
@@ -250,7 +257,7 @@ struct DrawingTests {
 
     /// The app adds one to anchor its popover.
     @Test("A redraw keeps a view the chart's owner added")
-    func ownersViews() {
+    func ownersViews() throws {
         let harness = ChartHarness(lines: week)
         harness.draw()
         let marker = UIView()
@@ -258,6 +265,8 @@ struct DrawingTests {
 
         harness.draw()
 
+        try #require(harness.xLabels.count == 7 && harness.yLabels.count > 1)
+        try #require(marker.superview == nil || marker.superview === harness.chart)
         withKnownIssue("Drawing removes every subview, not only its labels") {
             #expect(marker.superview === harness.chart)
         }

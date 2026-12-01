@@ -115,8 +115,11 @@ struct SelectionTests {
 
         try #require(harness.delegate.selections.count == 1)
         let column = harness.delegate.selections[0].column
-        // The touch is a few columns' width left of the first one.
-        try #require((-3 ... 0).contains(column))
+        // Known to report the column the touch would be if columns carried on to the left.
+        let columns = harness.dotColumns
+        try #require(columns.count == 31)
+        let carriedOn = Int(((2 - columns[0]) / (columns[1] - columns[0])).rounded(.down)) - 1
+        try #require((carriedOn ... 0).contains(column))
         withKnownIssue("Only the upper bound is clamped: the delegate gets a negative column") {
             #expect(column == 0)
         }
@@ -178,6 +181,39 @@ struct SelectionTests {
 
         #expect(selected == [plain, plain, large, large, plain, plain])
         #expect(deselected == Array(repeating: plain, count: 6))
+    }
+
+    @Test("Selecting another column returns the last one's dots to their size")
+    func selectingAnother() {
+        let harness = drawn(columns: 3)
+        harness.chart.dots.outerRadius = 8
+        harness.chart.dots.outerRadiusHighlighted = 12
+        harness.draw()
+
+        harness.chart.selectDataPoint(atIndex: 1)
+        harness.chart.selectDataPoint(atIndex: 2)
+
+        // Left to right, two lines: two dots per column.
+        #expect(harness.dots.map(\.frame.width) == [8, 8, 8, 8, 12, 12])
+    }
+
+    @Test("The finger line follows the finger and stays on the plot")
+    func highlightLinePosition() throws {
+        let harness = drawn(columns: 7)
+        let firstColumn = try #require(harness.dotColumns.first)
+        let rightEdge = harness.chart.bounds.width - harness.chart.x.axis.inset
+        /// Where the line is after the finger moves to `x`.
+        func line(at x: CGFloat) throws -> CGFloat {
+            harness.drag(toX: x)
+            let layer = try #require(harness.highlightLine)
+            return layer.convert(try #require(layer.path?.boundingBoxOfPath), to: harness.chart.layer).midX
+        }
+
+        #expect(try line(at: 150) == 150)
+        #expect(try line(at: 200) == 200)
+        #expect(try line(at: 0) == firstColumn)
+        let atTheRight = try line(at: harness.chart.bounds.width)
+        #expect(atTheRight <= rightEdge && atTheRight >= harness.dotColumns[6])
     }
 
     @Test("Dragging across the chart shows a line at the finger")

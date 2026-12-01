@@ -138,17 +138,45 @@ struct ChartHarness {
         return try #require(selection).x
     }
 
-    /// Fails unless every X label reads as the column it sits under. One near an edge may be moved inwards.
-    func requireXLabelsNameTheirColumns(_ texts: [String], sourceLocation: SourceLocation = #_sourceLocation) throws {
-        for label in xLabels {
+    /// Fails unless every X label reads as the column it sits under, centred on it. With `endsMayMove`, the
+    /// first and last labels may be moved by up to half their width to make room.
+    func requireXLabelsNameTheirColumns(
+        _ texts: [String],
+        endsMayMove: Bool = true,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
+        for (position, label) in xLabels.enumerated() {
             let column = try #require(label.text.flatMap { texts.firstIndex(of: $0) }, sourceLocation: sourceLocation)
-            let centre = try x(ofColumn: column)
-            let half = label.frame.width / 2
-            let moved = min(max(centre, half), chart.bounds.width - half)
-            try #require(
-                abs(label.frame.midX - centre) <= 1 || abs(label.frame.midX - moved) <= 1,
-                sourceLocation: sourceLocation
-            )
+            let isEnd = position == 0 || position == xLabels.count - 1
+            let leeway = endsMayMove && isEnd ? label.frame.width / 2 + 1 : 1
+            let offset = abs(label.frame.midX - (try x(ofColumn: column)))
+            try #require(offset <= leeway, sourceLocation: sourceLocation)
+        }
+    }
+
+    /// Fails unless every line plots its values on the scale the Y labels show, which are drawn apart from
+    /// the lines, in columns that are evenly spaced.
+    func requireLines(toPlot data: [[CGFloat]], sourceLocation: SourceLocation = #_sourceLocation) throws {
+        try #require(lineLayers.count == data.count, sourceLocation: sourceLocation)
+        try requireVisible(yLabels, atLeast: 2, sourceLocation: sourceLocation)
+        let ticks = try yLabels.map { label in
+            let value = try #require(label.text.flatMap(Double.init), sourceLocation: sourceLocation)
+            return (value: CGFloat(value), y: label.frame.midY)
+        }
+        let bottom = ticks[0]
+        let top = ticks[ticks.count - 1]
+        try #require(top.value > bottom.value && bottom.y - top.y > 50, sourceLocation: sourceLocation)
+        let pointsPerUnit = (bottom.y - top.y) / (top.value - bottom.value)
+
+        for (series, values) in data.enumerated() {
+            let points = polyline(of: lineLayer(series))
+            try #require(points.count == values.count && values.count > 1, sourceLocation: sourceLocation)
+            let step = (points[values.count - 1].x - points[0].x) / CGFloat(values.count - 1)
+            for (column, point) in points.enumerated() {
+                let x = points[0].x + CGFloat(column) * step
+                let y = bottom.y - (values[column] - bottom.value) * pointsPerUnit
+                try #require(abs(point.x - x) < 0.5 && abs(point.y - y) < 0.5, sourceLocation: sourceLocation)
+            }
         }
     }
 

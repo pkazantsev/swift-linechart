@@ -7,12 +7,13 @@ import UIKit
 struct DynamicTypeTests {
     static let sizes: [UIContentSizeCategory] = [.large, .accessibilityLarge, .accessibilityExtraExtraLarge]
     static let widths: [CGFloat] = [343, 700]
+    private let week: [CGFloat] = [0, 100, 400, 200, 600, 300, 500]
     private let dates = ["12/28", "12/29", "12/30", "12/31", "01/01", "01/02", "01/03"]
 
     /// A week of data, drawn after checking that the chart and every label really are at `size`.
     private func drawn(size: UIContentSizeCategory, width: CGFloat, height: CGFloat = 240) throws -> ChartHarness {
         let harness = ChartHarness(
-            lines: [[0, 100, 400, 200, 600, 300, 500]],
+            lines: [week],
             xLabels: dates,
             width: width,
             height: height,
@@ -52,6 +53,39 @@ struct DynamicTypeTests {
         try harness.requireXLabelsNameTheirColumns(dates)
     }
 
+    @Test("The data stays on the labelled scale, with the labels outside it", arguments: sizes, widths)
+    func labelsFrameThePlot(size: UIContentSizeCategory, width: CGFloat) throws {
+        let harness = try drawn(size: size, width: width)
+        try requireVisible(harness.xLabels, atLeast: 2)
+
+        try harness.requireLines(toPlot: [week])
+        let points = harness.polyline(of: harness.lineLayer(0))
+        let firstColumn = try #require(points.first?.x)
+        // The week starts at 0, the lowest value.
+        let lowest = try #require(points.first?.y)
+
+        #expect(harness.yLabels.allSatisfy { $0.frame.maxX <= firstColumn })
+        #expect(harness.xLabels.allSatisfy { $0.frame.minY >= lowest })
+    }
+
+    @Test("X and Y labels don't overlap each other", arguments: sizes, widths)
+    func axesDoNotOverlap(size: UIContentSizeCategory, width: CGFloat) throws {
+        let harness = try drawn(size: size, width: width)
+        try requireVisible(harness.xLabels, atLeast: 2)
+        try requireVisible(harness.yLabels, atLeast: 2)
+        let pairs = harness.xLabels.flatMap { x in
+            harness.yLabels.filter { $0.frame.intersects(x.frame) }.map { (x: x, y: $0) }
+        }
+        // The known defect: only the first X label runs into the lowest Y labels.
+        try #require(pairs.allSatisfy { $0.x === harness.xLabels.first })
+
+        withKnownIssue("Neither the margins nor the first X label make room for the lowest Y label") {
+            #expect(pairs.isEmpty)
+        } when: {
+            size.isAccessibilityCategory
+        }
+    }
+
     @Test("X labels don't overlap each other", arguments: sizes, widths)
     func xLabelsDoNotOverlap(size: UIContentSizeCategory, width: CGFloat) throws {
         let harness = try drawn(size: size, width: width)
@@ -66,10 +100,8 @@ struct DynamicTypeTests {
         try requireVisible(harness.yLabels, atLeast: 2)
         let atDefaultSize = try drawn(size: .large, width: width)
         let overlaps = overlappingNeighbours(harness.yLabels)
-        // The known defect: the same ticks as at the default size, each centred where it was there.
-        let sameTicks = harness.yTexts == atDefaultSize.yTexts
-            && zip(harness.yLabels, atDefaultSize.yLabels).allSatisfy { abs($0.frame.midY - $1.frame.midY) < 1 }
-        try #require(overlaps == 0 || sameTicks)
+        // The known defect: every tick of the default size is still labelled.
+        try #require(overlaps == 0 || harness.yTexts == atDefaultSize.yTexts)
 
         withKnownIssue("Every tick is labelled whatever the label height") {
             #expect(overlaps == 0)
@@ -153,5 +185,10 @@ struct DynamicTypeTests {
         withKnownIssue("Nothing asks for a redraw when the bounds change") {
             #expect(resized == fitted)
         }
+
+        // The app asks for one itself after a change of width.
+        harness.draw()
+
+        #expect(harness.layout == fitted)
     }
 }

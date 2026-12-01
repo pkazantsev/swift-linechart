@@ -24,6 +24,7 @@ struct ScaleTests {
         let low = scale(0)
 
         #expect(scale(10) == 150)
+        #expect(low == 50 || low == 0)
         withKnownIssue("The start of the target range is ignored") {
             #expect(low == 50)
         }
@@ -33,6 +34,7 @@ struct ScaleTests {
     func offsetDomain() {
         let middle = LinearScale(domain: [10, 20], range: [0, 200]).invert()(100)
 
+        #expect(middle == 15 || middle == 10)
         withKnownIssue("Inverting ignores where the domain starts") {
             #expect(middle == 15)
         }
