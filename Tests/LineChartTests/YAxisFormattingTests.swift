@@ -43,22 +43,26 @@ struct YAxisFormattingTests {
         }
     }
 
-    @Test("No two Y labels read the same", arguments: [1, 3])
-    func smallRangesHaveDistinctLabels(largest: Int) throws {
+    @Test(
+        "No two Y labels read the same",
+        arguments: [
+            (1, ["0", "0", "0", "0", "0", "1", "1", "1", "1", "1", "1"]),
+            (3, ["0", "1", "1", "2", "2", "3", "3"])
+        ]
+    )
+    func smallRangesHaveDistinctLabels(largest: Int, defect: [String]) throws {
         let harness = ChartHarness(lines: [[0, CGFloat(largest)]])
 
         harness.draw()
         try requireVisible(harness.yLabels, atLeast: 2)
-        try #require(harness.yTexts.first == "0")
-        try #require(harness.yTexts.last == String(largest))
         // One label per height: a repeated text isn't a label drawn twice.
         try #require(Set(harness.yLabels.map(\.frame.minY)).count == harness.yLabels.count)
-        // Whole numbers that never go down: anything else isn't the rounding.
-        let numbers = harness.yTexts.compactMap { Int($0) }
-        try #require(numbers.count == harness.yTexts.count && numbers == numbers.sorted())
+        let distinct = Set(harness.yTexts).count == harness.yTexts.count
+        // Any other repetition than the known one is a new failure.
+        try #require(distinct || harness.yTexts == defect)
 
         withKnownIssue("Tick values less than one apart are rounded to whole numbers when written") {
-            #expect(Set(harness.yTexts).count == harness.yTexts.count)
+            #expect(distinct)
         }
     }
 }

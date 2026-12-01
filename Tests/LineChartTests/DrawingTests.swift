@@ -108,6 +108,8 @@ struct DrawingTests {
 
         let replacement: [[CGFloat]] = week.map { line in line.reversed().map { $0 * 10 } }
         harness.chart.clear()
+        harness.flush()
+        try #require(harness.lineLayers.isEmpty)
         for line in replacement {
             harness.chart.addLine(line)
         }
