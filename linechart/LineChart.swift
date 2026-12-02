@@ -780,6 +780,7 @@ open class LineChart: UIView {
 
     /// The value rounded to a whole number. One too large for an `Int` is written from the shortest digits that give
     /// the `Double` back, then zeros (10^23 is `1` and 23 zeros), not from its binary expansion (`9999999999999999161…`).
+    /// Above about 10^127 `Decimal` can't hold the value, and the digits of the binary number are written.
     private func wholeNumber(_ value: CGFloat) -> String {
         let rounded = round(value)
         if rounded.isFinite && abs(rounded) >= 9e18 {
