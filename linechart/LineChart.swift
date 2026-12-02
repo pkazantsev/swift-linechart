@@ -775,7 +775,8 @@ open class LineChart: UIView {
         }
         let digits = yFractionDigits
         guard digits > 0 else { return wholeNumber(value) }
-        // A value that rounds to zero is written as 0, not as -0.0 (the first tick can be minus zero).
+        // A value that rounds to zero is written as 0, not as -0.0: the first tick can be minus zero, and the tick at zero,
+        // worked out as the first tick plus k steps, can miss it by a hair (about -5.6e-17).
         let written = round(value * pow(10, CGFloat(digits))) == 0 ? 0 : value
         let formatter = NumberFormatter()
         formatter.locale = locale
