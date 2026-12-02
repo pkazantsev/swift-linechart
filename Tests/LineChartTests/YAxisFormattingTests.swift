@@ -175,6 +175,9 @@ struct YAxisFormattingTests {
     @Test(
         "A value too large for an Int is written in full, without a crash or digits that aren't there",
         arguments: [
+            // Just past what an Int holds (about 9.2 x 10^18), with the shortening off.
+            (1e19, false, ["0"] + (1...10).map { "\($0)" + String(repeating: "0", count: 18) }),
+            (1e20, false, ["0"] + (1...10).map { "\($0)" + String(repeating: "0", count: 19) }),
             // With the shortening off.
             (1e24, false, [
                 "0", "100000000000000000000000", "200000000000000000000000", "299999999999999970000000",
