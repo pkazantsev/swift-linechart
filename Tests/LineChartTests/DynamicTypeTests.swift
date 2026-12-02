@@ -184,8 +184,8 @@ struct DynamicTypeTests {
         }
     }
 
-    /// iOS 17 and later invalidate a view whose `draw(_:)` read its traits, so the chart redrawing after a text size
-    /// change doesn't show that it asks. Earlier systems only redraw when asked.
+    /// Newer iOS versions (iOS 26.5, which the tests run on, does) invalidate a view whose `draw(_:)` read its traits, so
+    /// the chart redrawing after a text size change doesn't show that it asks. Older systems only redraw when asked.
     @Test("A change of text size asks the chart to draw again, and another change of traits doesn't")
     func textSizeChangeAsksForRedraw() throws {
         let harness = try drawn(size: .large, width: 343)
