@@ -157,6 +157,17 @@ struct DynamicTypeTests {
 
             #expect(all.allSatisfy { $0.frame.minX >= 0 && $0.frame.maxX <= bounds.maxX })
             #expect(harness.xLabels.allSatisfy { $0.frame.minY >= 0 && $0.frame.maxY <= bounds.maxY })
+            // The dates drawn are the first and every k-th after it, to within one step of the last: leaving the
+            // last one out where it fits would otherwise go unnoticed.
+            let columns = try harness.xLabels.map { label in
+                try #require(label.text.flatMap { dates.firstIndex(of: $0) })
+            }
+            #expect(columns.first == 0)
+            if columns.count > 1 {
+                let step = columns[1] - columns[0]
+                #expect(zip(columns, columns.dropFirst()).allSatisfy { $1 - $0 == step })
+                #expect(columns[columns.count - 1] + step > dates.count - 1)
+            }
             // The margin can be wider than the Y labels, which stay by the axis, 4 points from it.
             let axis = try harness.x(ofColumn: 0) - harness.chart.chartInnerMargin
             #expect(harness.yLabels.allSatisfy { axis - $0.frame.maxX >= 3 && axis - $0.frame.maxX <= 5 })
