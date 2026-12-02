@@ -91,4 +91,25 @@ struct YAxisFormattingTests {
         // Labels that differ must also say where they are, which leaving out repeats would not.
         try harness.requireLines(toPlot: [[0, CGFloat(largest)]])
     }
+
+    @Test("A tick at zero is never written as minus zero", arguments: [(-0.05, 0.05), (-0.05, 0.0), (-0.3, 0.3)])
+    func zeroHasNoSign(lowest: Double, highest: Double) throws {
+        let harness = ChartHarness(lines: [[CGFloat(lowest), CGFloat(highest)]])
+        harness.draw()
+        try requireVisible(harness.yLabels, atLeast: 2)
+        // "-0.5" is a value; "-0.0" and "-0.00" are zero with a sign.
+        #expect(harness.yTexts.allSatisfy { text in !text.hasPrefix("-") || text.contains { "123456789".contains($0) } })
+    }
+
+    @Test("Shortened ticks closer than a tenth of the suffix are written in full, so no two labels read the same")
+    func fineTicksAreNotShortened() throws {
+        // 30 ticks asked for in a tall chart, so none are thinned out and the step is 50.
+        let harness = ChartHarness(lines: [[0, 1_500]], height: 1_200)
+        harness.chart.shortenBigNumsOnYAxis = true
+        harness.chart.y.grid.count = 30
+        harness.draw()
+        try requireVisible(harness.yLabels, atLeast: 20)
+        #expect(Set(harness.yTexts).count == harness.yTexts.count, "\(harness.yTexts)")
+        #expect(harness.yTexts.contains("1050"), "\(harness.yTexts)")
+    }
 }

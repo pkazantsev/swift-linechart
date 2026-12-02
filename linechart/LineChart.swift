@@ -750,26 +750,31 @@ open class LineChart: UIView {
 
     /**
      * The text of a Y label. With `shortenBigNumsOnYAxis` a value from a thousand up is written with a suffix
-     * and at most one decimal, which follows the suffix as in `1K5`. Otherwise it is a whole number, unless
-     * the ticks are less than one apart, when it has as many decimals as that step needs, so that
-     * neighbouring labels differ.
+     * and at most one decimal, which follows the suffix as in `1K5`, as long as the ticks are at least a tenth
+     * of the suffix apart (100 or more for K): finer ones would repeat (`1K1`, `1K1`) and are written in full.
+     * Otherwise a value is a whole number, unless the ticks are less than one apart, when it has as many
+     * decimals as that step needs, so that neighbouring labels differ.
      */
     private func formatYValue(_ value: CGFloat) -> String {
         if shortenBigNumsOnYAxis, value >= 1_000 {
             let (unit, suffix): (CGFloat, String) = value >= 1_000_000 ? (1_000_000, "M") : (1_000, "K")
-            // Whole tenths of the unit, so that 1,950 is "2K" and not "1K10".
-            let tenths = Int(round(value / unit * 10))
-            let decimal = tenths % 10 != 0 ? String(tenths % 10) : ""
-            return "\(tenths / 10)\(suffix)\(decimal)"
+            if y.ticks.2 >= unit / 10 {
+                // Ticks are multiples of their step, so they are whole tenths of the unit.
+                let tenths = Int(round(value / unit * 10))
+                let decimal = tenths % 10 != 0 ? String(tenths % 10) : ""
+                return "\(tenths / 10)\(suffix)\(decimal)"
+            }
         }
         let digits = yFractionDigits
         guard digits > 0 else { return String(Int(round(value))) }
+        // A value that rounds to zero is written as 0, not as -0.0 (the first tick can be minus zero).
+        let written = round(value * pow(10, CGFloat(digits))) == 0 ? 0 : value
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
         formatter.usesGroupingSeparator = false
         formatter.minimumFractionDigits = digits
         formatter.maximumFractionDigits = digits
-        return formatter.string(from: NSNumber(value: Double(value))) ?? String(Int(round(value)))
+        return formatter.string(from: NSNumber(value: Double(written))) ?? String(Int(round(value)))
     }
 
     /// How many decimals a tick step less than one needs to tell neighbouring ticks apart: 0.5 and 0.2 need
