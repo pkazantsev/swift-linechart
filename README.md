@@ -70,9 +70,8 @@ In addition to the above mentioned features you can further customize your chart
 
 The labels follow the text size the user has chosen, and the chart draws itself again when that changes or
 when its size does. It makes room for the labels: the margins grow with the text, the Y axis shows only as many
-values as fit above one another (`y.grid.count` is the most it asks for), and when the X labels don't fit side by
-side the chart draws every second, third, ... one. `x.axis.inset` and `y.axis.inset` are the least room the
-labels get. The dates start below the lowest Y label, which can hang below the bottom of the plot by up to half its height less
+values as fit above one another (`y.grid.count` is the most it asks for), and when the widest date doesn't fit between two neighbouring columns the chart draws every second, third, ... one (the step is sized for the widest date, whichever dates are drawn). `x.axis.inset` and `y.axis.inset` are the least room the
+labels get. The dates start below the lowest Y label, which can hang below the bottom of the plot by at most half its height less
 `chartInnerMargin` (the chart keeps room for that), so with an inner margin of 0 the bottom margin is larger than it used to be.
 
 Set `labelFont` to use a font of your own instead of `labelTextStyle`. The chart uses it as it is and doesn't
