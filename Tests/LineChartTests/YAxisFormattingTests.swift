@@ -40,7 +40,7 @@ struct YAxisFormattingTests {
         #expect(try topLabel(largest: CGFloat(value), shortened: true) == expected)
     }
 
-    /// Up to 5 000 or 5 000 000 the ticks are half a thousand or half a million apart. The layout change keeps
+    /// Up to 5 000, 5 000 000 and so on the ticks are half a unit (a thousand, a million...) apart. The layout change keeps
     /// the default text size as it is, so all eleven are there.
     @Test(
         "A fraction of a thousand or million is shortened to its first decimal",
@@ -112,7 +112,7 @@ struct YAxisFormattingTests {
         #expect(harness.yTexts.contains { Double($0) == 0 && !$0.hasPrefix("-") }, "\(harness.yTexts)")
     }
 
-    @Test("Shortened ticks closer than a tenth of the suffix are written in full, so no two labels read the same")
+    @Test("Ticks closer than a tenth of K are written in full, so no two labels read the same")
     func fineTicksAreNotShortened() throws {
         // 30 ticks asked for in a tall chart, so none are thinned out and the step is 50.
         let harness = ChartHarness(lines: [[0, 1_500]], height: 1_200)
@@ -171,7 +171,7 @@ struct YAxisFormattingTests {
         let values = harness.yTexts.compactMap(Double.init).sorted()
         try #require(values.count == harness.yTexts.count && values.count >= 5)
         for (index, value) in values.enumerated() {
-            #expect(abs(value - Double(index) * 1e23) <= 1e15 * 1e8, "\(harness.yTexts)")
+            #expect(abs(value - Double(index) * 1e23) <= 1e16, "\(harness.yTexts)")
         }
         #expect((harness.yTexts.last?.count ?? 0) > 15, "\(harness.yTexts)")
     }
