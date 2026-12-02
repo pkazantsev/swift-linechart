@@ -778,11 +778,12 @@ open class LineChart: UIView {
         return formatter.string(from: NSNumber(value: Double(written))) ?? wholeNumber(value)
     }
 
-    /// The value rounded to a whole number. One too large for an `Int` is written from the `Double`.
+    /// The value rounded to a whole number. One too large for an `Int` is written from the shortest digits that give
+    /// the `Double` back, then zeros (10^23 is `1` and 23 zeros), not from its binary expansion (`9999999999999999161…`).
     private func wholeNumber(_ value: CGFloat) -> String {
         let rounded = round(value)
         if rounded.isFinite && abs(rounded) >= 9e18 {
-            return String(format: "%.0f", Double(rounded))
+            return Decimal(string: "\(Double(rounded))")?.description ?? String(format: "%.0f", Double(rounded))
         }
         return String(Int(rounded))
     }

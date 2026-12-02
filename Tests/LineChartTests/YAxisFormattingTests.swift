@@ -77,10 +77,10 @@ struct YAxisFormattingTests {
     }
 
     @Test(
-        "No two Y labels read the same",
-        arguments: [1, 3, 0.4, 0.05]
+        "No two Y labels read the same, and each says its tick",
+        arguments: [(1.0, 1.0, 0.1, 1), (3.0, 3.0, 0.5, 1), (0.4, 1.0, 0.1, 1), (0.05, 1.0, 0.1, 1)]
     )
-    func smallRangesHaveDistinctLabels(largest: Double) throws {
+    func smallRangesHaveDistinctLabels(largest: Double, top: Double, step: Double, digits: Int) throws {
         let harness = ChartHarness(lines: [[0, CGFloat(largest)]])
 
         harness.draw()
@@ -88,6 +88,10 @@ struct YAxisFormattingTests {
         // One label per height: a repeated text isn't a label drawn twice.
         try #require(Set(harness.yLabels.map(\.frame.minY)).count == harness.yLabels.count)
         #expect(Set(harness.yTexts).count == harness.yTexts.count)
+        // A tick every `step`, from 0 to the top of the axis (the chart's domain reaches at least 1), each written with the decimals its step needs. A label
+        // left out would leave the others distinct, so the whole list is compared.
+        let ticks = (0...Int((top / step).rounded())).map { String(format: "%.\(digits)f", Double($0) * step) }
+        #expect(harness.yTexts.sorted { (Double($0) ?? 0) < (Double($1) ?? 0) } == ticks, "\(harness.yTexts)")
         // Labels that differ must also say where they are, which leaving out repeats would not.
         try harness.requireLines(toPlot: [[0, CGFloat(largest)]])
     }
@@ -130,8 +134,11 @@ struct YAxisFormattingTests {
         harness.chart.shortenBigNumsOnYAxis = true
         harness.draw()
         try requireVisible(harness.yLabels, atLeast: 2)
-        // From 10^15 up values are written in full, whole numbers.
-        #expect(harness.yTexts.allSatisfy { $0.allSatisfy(\.isNumber) }, "\(harness.yTexts)")
+        // From 10^15 up values are written in full, whole numbers, from the shortest digits that give the value back (a
+        // Double holds 17 at most), then zeros: not the digits of the nearest binary number (10^23 as
+        // 99999999999999991611392). The ticks carry the error of working them out (3 x 10^23 comes out a hair low).
+        #expect(harness.yTexts.allSatisfy { label in label.allSatisfy(\.isNumber) && label.reversed().drop { $0 == "0" }.count <= 17 }, "\(harness.yTexts)")
+        #expect(harness.yTexts.contains("100000000000000000000000"), "\(harness.yTexts)")
         #expect((harness.yTexts.last?.count ?? 0) > 15, "\(harness.yTexts)")
     }
 }
