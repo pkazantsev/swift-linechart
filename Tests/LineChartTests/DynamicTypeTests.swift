@@ -246,4 +246,28 @@ struct DynamicTypeTests {
             #expect(harness.layout == fitted)
         }
     }
+
+    /// A chart with no room for its labels may overlap them, but it must still plot its values the right way up
+    /// and left to right: margins that left a negative plot drew the data backwards.
+    @Test("A chart too small for its labels still plots its data the right way round")
+    func tooSmallForTheLabels() throws {
+        let tooTall = try drawn(size: .accessibilityExtraExtraLarge, width: 343, height: 80, lines: [[0, 100, 50]])
+        let heights = tooTall.polyline(of: tooTall.lineLayer(0)).map(\.y)
+        try #require(heights.count == 3)
+        // 100 is above 50, which is above 0 (a smaller y is higher).
+        #expect(heights[1] < heights[2] && heights[2] < heights[0])
+        #expect(heights.allSatisfy { $0 >= 0 && $0 <= 80 })
+
+        let longDate = String(repeating: "Wednesday ", count: 6)
+        let tooWide = try drawn(
+            size: .accessibilityExtraExtraLarge,
+            width: 343,
+            lines: [[0, 100, 50]],
+            dates: [longDate, longDate, longDate]
+        )
+        let columns = tooWide.polyline(of: tooWide.lineLayer(0)).map(\.x)
+        try #require(columns.count == 3)
+        #expect(columns[0] < columns[1] && columns[1] < columns[2])
+        #expect(columns.allSatisfy { $0 >= 0 && $0 <= 343 })
+    }
 }
