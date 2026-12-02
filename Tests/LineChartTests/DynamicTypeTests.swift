@@ -246,4 +246,70 @@ struct DynamicTypeTests {
             #expect(harness.layout == fitted)
         }
     }
+
+    /// A chart with no room for its labels may overlap them, but it must still plot its values the right way up
+    /// and left to right: margins that left a negative plot drew the data backwards.
+    @Test("A chart too small for its labels still plots its data the right way round")
+    func tooSmallForTheLabels() throws {
+        let tooTall = try drawn(size: .accessibilityExtraExtraLarge, width: 343, height: 80, lines: [[0, 100, 50]])
+        let heights = tooTall.polyline(of: tooTall.lineLayer(0)).map(\.y)
+        try #require(heights.count == 3)
+        // 100 is above 50, which is above 0 (a smaller y is higher).
+        #expect(heights[1] < heights[2] && heights[2] < heights[0])
+        #expect(heights.allSatisfy { $0 >= 0 && $0 <= 80 })
+
+        let longDate = String(repeating: "Wednesday ", count: 6)
+        let tooWide = try drawn(
+            size: .accessibilityExtraExtraLarge,
+            width: 343,
+            lines: [[0, 100, 50]],
+            dates: [longDate, longDate, longDate]
+        )
+        let columns = tooWide.polyline(of: tooWide.lineLayer(0)).map(\.x)
+        try #require(columns.count == 3)
+        #expect(columns[0] < columns[1] && columns[1] < columns[2])
+        #expect(columns.allSatisfy { $0 >= 0 && $0 <= 343 })
+    }
+
+    /// The data gets the plot less two inner margins (the scales draw from 0 to the end of their range, and the
+    /// chart adds the margin once). A chart whose room for the labels still leaves the data more than half of what the
+    /// axis insets would give must keep that room: counting three margins dropped it to the axis insets too early.
+    @Test("A chart whose labels leave the data more than half its room keeps the room for the labels")
+    func labelsKeepTheirRoomWhileTheDataHasMore() throws {
+        let harness = ChartHarness(lines: [[0, 100]], xLabels: ["12/28", "12/29"], width: 343, height: 100, contentSize: .accessibilityLarge)
+        harness.chart.chartInnerMargin = 8
+        harness.chart.x.axis.inset = 24
+        harness.chart.y.axis.inset = 24
+        harness.draw()
+        let lineHeight = ceil(ChartHarness.labelFont(at: .accessibilityLarge).lineHeight)
+        // The room for the labels: 24 above, the date line, its drop and 4 points below. The insets alone give 24 and 24.
+        let drop = ceil(lineHeight / 2) - 8
+        let bottom = lineHeight + drop + 4
+        try #require(bottom > 24 && 100 - 24 - bottom - 16 > 0)
+        // Half of what the axis insets give: (100 - 48 - 16) / 2 = 18. The labels leave 100 - 24 - bottom - 16.
+        try #require(100 - 24 - bottom - 16 >= 18 && 100 - 24 - bottom - 24 < 18)
+        let heights = harness.polyline(of: harness.lineLayer(0)).map(\.y)
+        try #require(heights.count == 2)
+        #expect(heights[0] - heights[1] == 100 - 24 - bottom - 16)
+    }
+
+    /// The scales draw the data in the plot less two inner margins, so a plot that is just bigger than that
+    /// still has almost no room for the data: the line was flat, or the columns ran backwards.
+    @Test("A chart whose plot is just above two inner margins still plots its data the right way round")
+    func plotJustAboveTheInnerMargins() throws {
+        let tall = ChartHarness(lines: [[0, 100, 50]], width: 343, height: 80, contentSize: .accessibilityLarge)
+        tall.draw()
+        let heights = tall.polyline(of: tall.lineLayer(0)).map(\.y)
+        try #require(heights.count == 3)
+        // Before the fix all three points were drawn at the same height.
+        #expect(heights[1] < heights[2] && heights[2] < heights[0])
+
+        let narrow = ChartHarness(lines: [[0, 100, 50]], xLabels: ["12/28", "12/29", "12/30"], width: 88, height: 240, contentSize: .accessibilityLarge)
+        narrow.chart.x.axis.inset = 15
+        narrow.chart.y.axis.inset = 15
+        narrow.draw()
+        let columns = narrow.polyline(of: narrow.lineLayer(0)).map(\.x)
+        try #require(columns.count == 3)
+        #expect(columns[0] < columns[1] && columns[1] < columns[2])
+    }
 }

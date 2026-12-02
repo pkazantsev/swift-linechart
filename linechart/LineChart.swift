@@ -203,21 +203,39 @@ open class LineChart: UIView {
         // The label of the lowest tick is centred on it, and a tick is at least the inner margin above the bottom of the
         // plot, so the label can hang below the plot by at most half its height less that. The X labels start below that,
         // whether or not the label reaches so far.
-        xLabelDrop = max(0, ceil(lineHeight / 2) - chartInnerMargin)
-        let topInset = max(y.axis.inset, ceil(lineHeight / 2) - chartInnerMargin)
-        let bottomInset = max(y.axis.inset, lineHeight + xLabelDrop + 4)
+        var xLabelDrop = max(0, ceil(lineHeight / 2) - chartInnerMargin)
+        var topInset = max(y.axis.inset, ceil(lineHeight / 2) - chartInnerMargin)
+        var bottomInset = max(y.axis.inset, lineHeight + xLabelDrop + 4)
         // The first and the last X label are centred on their columns, so half of each hangs out of the plot, to the
         // left and to the right. A few points more keep their text off the edge.
         let xLabelOverhang = x.labels.visible ? ceil(calculateMaxXLabelWidth() / 2) : 0
         let xLabelRoom = xLabelOverhang > 0 ? xLabelOverhang + 4 - chartInnerMargin : 0
-        let rightInset = max(x.axis.inset, xLabelRoom)
+        var rightInset = max(x.axis.inset, xLabelRoom)
+
+        // A chart too small for its labels keeps the axis insets, as it did before the labels followed the text size:
+        // they may overlap, but the data isn't squeezed to nothing or to a negative size, which would draw it
+        // backwards. That is when the room for the labels leaves less than half of the room the axis insets give. The
+        // data gets the plot less two inner margins (the scales draw from 0 to the end of their range, and the chart adds
+        // the margin once), so that is what is compared.
+        if bounds.height - topInset - bottomInset - 2 * chartInnerMargin
+            < (bounds.height - 2 * y.axis.inset - 2 * chartInnerMargin) / 2 {
+            xLabelDrop = 0
+            topInset = y.axis.inset
+            bottomInset = y.axis.inset
+        }
+        self.xLabelDrop = xLabelDrop
 
         drawingHeight = bounds.height - topInset - bottomInset
         fitYTicksToLabelHeight()
 
         var maxYLabelSize = calculateMaxYLabelSize()
         maxYLabelSize.width = max(maxYLabelSize.width, x.axis.inset)
-        let leftChartMargin = max(maxYLabelSize.width + 8, xLabelRoom)
+        var leftChartMargin = max(maxYLabelSize.width + 8, xLabelRoom)
+        if bounds.width - leftChartMargin - rightInset - 2 * chartInnerMargin
+            < (bounds.width - maxYLabelSize.width - 8 - x.axis.inset - 2 * chartInnerMargin) / 2 {
+            leftChartMargin = maxYLabelSize.width + 8
+            rightInset = x.axis.inset
+        }
 
         chartMargins = UIEdgeInsets(top: topInset, left: leftChartMargin, bottom: bottomInset, right: rightInset)
 
