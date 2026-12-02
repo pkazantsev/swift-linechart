@@ -169,6 +169,9 @@ struct DynamicTypeTests {
                 #expect(zip(columns, columns.dropFirst()).allSatisfy { $1 - $0 == step })
                 #expect(columns[columns.count - 1] + step > dates.count - 1)
             }
+            // Not too close: the dates drawn keep their 4 points.
+            let gaps = zip(harness.xLabels, harness.xLabels.dropFirst()).map { $1.frame.minX - $0.frame.maxX }
+            #expect(gaps.allSatisfy { $0 >= 4 })
             // Not too few: a step one smaller would have put the dates less than 5 points apart, so it didn't fit.
             let columnSpacing = try harness.x(ofColumn: 1) - harness.x(ofColumn: 0)
             let labelWidth = try #require(harness.xLabels.first?.frame.width)

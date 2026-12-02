@@ -667,9 +667,12 @@ open class LineChart: UIView {
         let labelWidth = calculateMaxXLabelWidth()
 
         // Every label is as wide as the widest, so when they don't all fit, every second one is drawn, or every third.
-        // The frames are rounded down to whole points, which can take a point off the 4 points kept between them.
+        // The step leaves 5 points between the labels: the frames are rounded down to whole points, which can take a
+        // point off, and 4 are kept.
         let columnSpacing = xAxisData.count > 1 ? x.scale(1) - x.scale(0) : 0
-        let step = columnSpacing > 0 ? max(1, Int(ceil((labelWidth + 5) / columnSpacing))) : 1
+        let step = columnSpacing > 0
+            ? max(1, Int(min(ceil((labelWidth + 5) / columnSpacing), CGFloat(xAxisData.count))))
+            : 1
 
         for index in stride(from: 0, to: xAxisData.count, by: step) {
             let label = UILabel()
