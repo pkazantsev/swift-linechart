@@ -666,8 +666,12 @@ open class LineChart: UIView {
 
         let labelWidth = calculateMaxXLabelWidth()
 
-        var prevLabelMaxX: CGFloat?
-        for (index, _) in xAxisData.enumerated() {
+        // Every label is as wide as the widest, so when they don't all fit, every second one is drawn, or every third.
+        // The frames are rounded down to whole points, which can take a point off the 4 points kept between them.
+        let columnSpacing = xAxisData.count > 1 ? x.scale(1) - x.scale(0) : 0
+        let step = columnSpacing > 0 ? max(1, Int(ceil((labelWidth + 5) / columnSpacing))) : 1
+
+        for index in stride(from: 0, to: xAxisData.count, by: step) {
             let label = UILabel()
             label.font = font
             label.textAlignment = .center
@@ -675,13 +679,8 @@ open class LineChart: UIView {
             label.text = printCustomLabel ? x.labels.values[index] : String(index)
 
             let xValue = floor(x.scale(CGFloat(index)) + chartMargins.left + chartInnerMargin - labelWidth / 2)
-            if let prev = prevLabelMaxX, prev + 4 > xValue {
-                // Labels should not overlay or touch, so when they don't all fit every second one, or third, is drawn
-                continue
-            }
             label.frame = CGRect(x: xValue, y: y, width: labelWidth, height: chartMargins.bottom - xLabelDrop)
 
-            prevLabelMaxX = label.frame.maxX
             addSubview(label)
         }
     }

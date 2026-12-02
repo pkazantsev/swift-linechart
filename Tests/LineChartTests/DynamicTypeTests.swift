@@ -163,11 +163,16 @@ struct DynamicTypeTests {
                 try #require(label.text.flatMap { dates.firstIndex(of: $0) })
             }
             #expect(columns.first == 0)
+            // The step between the dates drawn; with one date only, one that would leave all the others out.
+            let step = columns.count > 1 ? columns[1] - columns[0] : dates.count
             if columns.count > 1 {
-                let step = columns[1] - columns[0]
                 #expect(zip(columns, columns.dropFirst()).allSatisfy { $1 - $0 == step })
                 #expect(columns[columns.count - 1] + step > dates.count - 1)
             }
+            // Not too few: a step one smaller would have put the dates less than 5 points apart, so it didn't fit.
+            let columnSpacing = try harness.x(ofColumn: 1) - harness.x(ofColumn: 0)
+            let labelWidth = try #require(harness.xLabels.first?.frame.width)
+            #expect(step == 1 || CGFloat(step - 1) * columnSpacing - labelWidth < 5)
             // The margin can be wider than the Y labels, which stay by the axis, 4 points from it.
             let axis = try harness.x(ofColumn: 0) - harness.chart.chartInnerMargin
             #expect(harness.yLabels.allSatisfy { axis - $0.frame.maxX >= 3 && axis - $0.frame.maxX <= 5 })
