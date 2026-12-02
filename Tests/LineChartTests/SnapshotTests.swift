@@ -155,6 +155,60 @@ struct SnapshotTests {
         assertImage(of: harness, named: report.imageName, textSize: report.size)
     }
 
+    // MARK: Y values, and charts too small for their labels (light only: neither depends on the appearance)
+
+    /// The Items report's setup: dots, dates under the columns, shortening on, a white plot.
+    private func itemsChart(_ lines: [[CGFloat]], dates: [String]? = nil, height: CGFloat = 240, size: TextSize) -> ChartHarness {
+        let harness = ChartHarness(lines: lines, xLabels: dates ?? self.dates, width: 343, height: height, contentSize: size.category)
+        prepare(harness, .light)
+        harness.chart.chartBackgroundColor = .white
+        harness.chart.shortenBigNumsOnYAxis = true
+        harness.chart.dots.innerRadius = 6
+        harness.chart.dots.outerRadius = 8
+        return harness
+    }
+
+    /// Order totals in the millions, as the reports shorten them: `200K` up to `1M`, then `1M2`, `1M4` and so on.
+    @Test("Big values are shortened, with their first decimal after the suffix", arguments: [TextSize.large, .accessibilityExtraExtraLarge])
+    func bigValues(size: TextSize) {
+        let harness = itemsChart(
+            [[180_000, 420_000, 950_000, 1_600_000, 1_250_000, 2_300_000, 1_900_000], [40_000, 90_000, 260_000, 380_000, 310_000, 640_000, 520_000]],
+            size: size
+        )
+        assertImage(of: harness, named: size.rawValue, textSize: size)
+    }
+
+    /// Values under one: ticks a tenth apart, each with one decimal, where they used to read `0 0 0 0 0 1 1 1 1 1 1`.
+    @Test("A range under one has decimals", arguments: [TextSize.large, .accessibilityExtraExtraLarge])
+    func smallRange(size: TextSize) {
+        let harness = itemsChart([[0.2, 0.45, 0.3, 0.8, 0.65, 0.9, 0.7]], size: size)
+        assertImage(of: harness, named: size.rawValue, textSize: size)
+    }
+
+    @Test("A range under one in Russian, with a decimal comma")
+    func smallRangeRussian() {
+        let harness = itemsChart([[0.2, 0.45, 0.3, 0.8, 0.65, 0.9, 0.7]], size: .large)
+        harness.chart.locale = Locale(identifier: "ru_RU")
+        assertImage(of: harness, named: "ru")
+    }
+
+    /// 80 points tall at the largest text size: the room the labels need would leave the data less than half of what the
+    /// axis insets give, so the chart keeps the insets and the data its height; the labels can overlap.
+    @Test("A chart too short for its labels keeps the data's height")
+    func tooShort() {
+        let harness = itemsChart([[0, 120, 480, 260, 600, 340, 520]], height: 80, size: .accessibilityExtraExtraLarge)
+        assertImage(of: harness, named: "accessibilityExtraExtraLarge", textSize: .accessibilityExtraExtraLarge)
+    }
+
+    /// Dates far wider than the chart at the largest text size: the side margins fall back to the axis inset, so the
+    /// columns keep their order from left to right; the one date drawn can leave the chart.
+    @Test("A chart too narrow for its dates keeps the data's width")
+    func tooNarrow() {
+        let longDate = String(repeating: "Wednesday ", count: 6)
+        let harness = itemsChart([[0, 100, 50]], dates: [longDate, longDate, longDate], size: .accessibilityExtraExtraLarge)
+        assertImage(of: harness, named: "accessibilityExtraExtraLarge", textSize: .accessibilityExtraExtraLarge)
+    }
+
     // MARK: Everything the library can draw
 
     @Test("Default look: area under the lines, grid, axes, dots, a background", arguments: Appearance.allCases)
