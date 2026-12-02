@@ -138,7 +138,7 @@ The Swift package at the root exists for the tests (Swift Testing). The Xcode pr
 point `xcodebuild` at the folder:
 
 ```bash
-xcodebuild -workspace . -scheme LineChart -destination 'platform=iOS Simulator,name=iPad mini (A17 Pro),OS=26.5' test
+xcodebuild -workspace . -scheme LineChart -destination 'platform=iOS Simulator,name=iPad mini (A17 Pro),OS=26.5' -testLanguage en -testRegion US test
 ```
 
 A known defect is a test wrapped in `withKnownIssue`: the run passes and reports it. Fixing the defect
