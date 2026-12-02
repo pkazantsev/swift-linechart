@@ -146,7 +146,7 @@ makes that test fail until the wrapper is removed. Inputs that crash or hang the
 tests in `TrapTests.swift`.
 
 `SnapshotTests.swift` compares the chart with images in `Tests/LineChartTests/__Snapshots__`, made on the iOS 26.5 simulator
-in US English (`-testLanguage en -testRegion US`); `RECORD_SNAPSHOTS=1` records them again.
+in US English (`-testLanguage en -testRegion US`); `TEST_RUNNER_RECORD_SNAPSHOTS=1` in front of `xcodebuild` records them again (`xcodebuild` passes only variables with that prefix to the tests).
 
 [TESTING.md](TESTING.md) says how the tests themselves were checked (breakages, correct and wrong fixes) and how to
 write a known-issue test that recognises a fix.

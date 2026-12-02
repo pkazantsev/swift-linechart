@@ -8,7 +8,9 @@ import UIKit
 /// included (the labels of the accessibility sizes overlap, some are dropped or cut off): a fix changes them,
 /// and the review of its images is the point.
 ///
-/// Set `RECORD_SNAPSHOTS=1` to record every image again; a missing image is recorded by a plain run, which fails.
+/// Run `xcodebuild` with `TEST_RUNNER_RECORD_SNAPSHOTS=1` to record every image again (it strips the prefix and gives
+/// the tests `RECORD_SNAPSHOTS=1`; without the prefix the variable never arrives); a missing image is recorded by a
+/// plain run, which fails.
 @MainActor
 @Suite("Snapshots", .snapshots(record: ProcessInfo.processInfo.environment["RECORD_SNAPSHOTS"] == "1" ? .all : .missing))
 struct SnapshotTests {
