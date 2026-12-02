@@ -26,21 +26,15 @@ struct YAxisFormattingTests {
     @Test(
         "Whole thousands and millions are shortened without extra digits",
         arguments: [
-            (1_000, "1K", "1K1"),
-            (2_000, "2K", "2K2"),
-            (5_000, "5K", "5K5"),
-            (20_000, "20K", "20K2"),
-            (1_000_000, "1M", "1M1")
+            (1_000, "1K"),
+            (2_000, "2K"),
+            (5_000, "5K"),
+            (20_000, "20K"),
+            (1_000_000, "1M")
         ]
     )
-    func shortenedValues(value: Int, expected: String, defect: String) throws {
-        let label = try topLabel(largest: CGFloat(value), shortened: true)
-
-        // Anything but the right text or the known wrong one is a new failure.
-        try #require(label == expected || label == defect)
-        withKnownIssue("The digit after the suffix repeats the leading digit") {
-            #expect(label == expected)
-        }
+    func shortenedValues(value: Int, expected: String) throws {
+        #expect(try topLabel(largest: CGFloat(value), shortened: true) == expected)
     }
 
     /// Up to 5 000 or 5 000 000 the ticks are half a thousand or half a million apart. The layout change keeps
@@ -48,48 +42,53 @@ struct YAxisFormattingTests {
     @Test(
         "A fraction of a thousand or million is shortened to its first decimal",
         arguments: [
-            (5_000, 3, ["1K5", "1.5K"], "1K2"),
-            (5_000_000, 5, ["2M5", "2.5M"], "2M3")
+            (5_000, 3, "1K5"),
+            (5_000, 5, "2K5"),
+            (5_000_000, 5, "2M5")
         ]
     )
-    func shortenedFractions(largest: Int, tick: Int, accepted: [String], defect: String) throws {
+    func shortenedFractions(largest: Int, tick: Int, expected: String) throws {
         let harness = ChartHarness(lines: [[0, CGFloat(largest)]])
         harness.chart.shortenBigNumsOnYAxis = true
 
         harness.draw()
         try #require(harness.yLabels.count == 11)
-        let label = try #require(harness.yTexts.dropFirst(tick).first)
+        #expect(harness.yTexts.dropFirst(tick).first == expected)
+    }
 
-        try #require(accepted.contains(label) || label == defect)
-        withKnownIssue("The digit after the suffix is not the first decimal") {
-            #expect(accepted.contains(label))
-        }
+    @Test("Ticks of 200 are written as 1K2, 1K4 and so on")
+    func tenths() throws {
+        let harness = ChartHarness(lines: [[0, 2_000]])
+        harness.chart.shortenBigNumsOnYAxis = true
+        harness.draw()
+        #expect(harness.yTexts.contains("1K2"))
+        #expect(harness.yTexts.contains("1K8"))
+    }
+
+    @Test("A range under one is written with the decimals its tick step needs")
+    func smallRangesHaveDecimals() throws {
+        let harness = ChartHarness(lines: [[0, 1]])
+        harness.draw()
+        try requireVisible(harness.yLabels, atLeast: 2)
+        // Whole numbers would make the ticks read 0 0 0 0 0 1 1 1 1 1 1.
+        #expect(harness.yTexts.allSatisfy { $0.count == 3 })
+        #expect(harness.yTexts.first == "0.0")
+        #expect(harness.yTexts.last == "1.0")
     }
 
     @Test(
         "No two Y labels read the same",
-        arguments: [
-            (1, ["0", "0", "0", "0", "0", "1", "1", "1", "1", "1", "1"]),
-            (3, ["0", "1", "1", "2", "2", "3", "3"])
-        ]
+        arguments: [1, 3, 0.4, 0.05]
     )
-    func smallRangesHaveDistinctLabels(largest: Int, defect: [String]) throws {
+    func smallRangesHaveDistinctLabels(largest: Double) throws {
         let harness = ChartHarness(lines: [[0, CGFloat(largest)]])
 
         harness.draw()
         try requireVisible(harness.yLabels, atLeast: 2)
         // One label per height: a repeated text isn't a label drawn twice.
         try #require(Set(harness.yLabels.map(\.frame.minY)).count == harness.yLabels.count)
-        let distinct = Set(harness.yTexts).count == harness.yTexts.count
-        // Any other repetition than the known one is a new failure.
-        try #require(distinct || harness.yTexts == defect)
+        #expect(Set(harness.yTexts).count == harness.yTexts.count)
         // Labels that differ must also say where they are, which leaving out repeats would not.
-        if distinct {
-            try harness.requireLines(toPlot: [[0, CGFloat(largest)]])
-        }
-
-        withKnownIssue("Tick values less than one apart are rounded to whole numbers when written") {
-            #expect(distinct)
-        }
+        try harness.requireLines(toPlot: [[0, CGFloat(largest)]])
     }
 }

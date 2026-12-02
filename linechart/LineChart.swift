@@ -748,24 +748,38 @@ open class LineChart: UIView {
         }
     }
 
+    /**
+     * The text of a Y label. With `shortenBigNumsOnYAxis` a value from a thousand up is written with a suffix
+     * and at most one decimal, which follows the suffix as in `1K5`. Otherwise it is a whole number, unless
+     * the ticks are less than one apart, when it has as many decimals as that step needs, so that
+     * neighbouring labels differ.
+     */
     private func formatYValue(_ value: CGFloat) -> String {
-        let source = Float(round(value))
-        if shortenBigNumsOnYAxis {
-            let steps = [(1_000_000 as Float, "M"), (1_000 as Float, "K")]
-            for aStep in steps {
-                if source >= aStep.0 {
-                    let frac = Float(value) / aStep.0
-                    let part = Int(round(frac.truncatingRemainder(dividingBy: floor(frac) * 10)))
-                    let partStr = part != 0 ? String(String(part).first!) : ""
-                    return "\(Int(frac))\(aStep.1)\(partStr)"
-                }
-            }
+        if shortenBigNumsOnYAxis, value >= 1_000 {
+            let (unit, suffix): (CGFloat, String) = value >= 1_000_000 ? (1_000_000, "M") : (1_000, "K")
+            // Whole tenths of the unit, so that 1,950 is "2K" and not "1K10".
+            let tenths = Int(round(value / unit * 10))
+            let decimal = tenths % 10 != 0 ? String(tenths % 10) : ""
+            return "\(tenths / 10)\(suffix)\(decimal)"
         }
-        return String(Int(source))
+        let digits = yFractionDigits
+        guard digits > 0 else { return String(Int(round(value))) }
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.usesGroupingSeparator = false
+        formatter.minimumFractionDigits = digits
+        formatter.maximumFractionDigits = digits
+        return formatter.string(from: NSNumber(value: Double(value))) ?? String(Int(round(value)))
     }
-    
-    
-    
+
+    /// How many decimals a tick step less than one needs to tell neighbouring ticks apart: 0.5 and 0.2 need
+    /// one, 0.05 two.
+    private var yFractionDigits: Int {
+        let step = y.ticks.2
+        guard step.isFinite, step > 0, step < 1 else { return 0 }
+        return min(6, Int(ceil(-log10(Double(step)) - 1e-9)))
+    }
+
     /**
      * Add line chart
      */
