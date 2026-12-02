@@ -175,7 +175,7 @@ open class LineChart: UIView {
         contentMode = .redraw
     }
 
-    convenience init() {
+    public convenience init() {
         self.init(frame: .zero)
     }
     

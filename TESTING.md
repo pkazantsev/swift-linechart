@@ -52,7 +52,7 @@ The tests expect US English: Y labels use the locale's decimal separator (`0.5`,
 
 ## Snapshots
 
-`SnapshotTests.swift` records what the chart looks like (swift-snapshot-testing, the version the app uses), for what the other tests can't see: area fill, grid, axes, background, line width and the colours of lines, dots and labels. The images are in `Tests/LineChartTests/__Snapshots__`:
+`SnapshotTests.swift` records what the chart looks like (swift-snapshot-testing 1.19.7, kept by `Package.resolved`), for what the other tests can't see: area fill, grid, axes, background, line width and the colours of lines, dots and labels. The images are in `Tests/LineChartTests/__Snapshots__`:
 
 * the two report charts as the app sets them up (the chart settings, plot background and height the report views use), at the three report widths (343, 565 and 735 points) and three text sizes (large and two accessibility sizes), and a few charts that turn on everything the library can draw, a selected column, a bare chart and custom colours, each in light and in dark mode (a `-dark` suffix): 44 images;
 * the Y values and charts too small for their labels, with the Items report's settings at 343 points, in light mode only (neither depends on the appearance): order totals in the millions, shortened (`200K` to `1M`, then `1M2` to `2M2`; `0`, `1M`, `2M` at the largest text size), a range under one with one decimal, the same in Russian with a decimal comma, and at the largest text size a chart 80 points tall and one with dates far wider than itself, which keep the data's height and width while the labels overlap or leave the chart: 7 images, 51 in all;

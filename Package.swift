@@ -1,8 +1,8 @@
 // swift-tools-version:5.9
 import PackageDescription
 
-// The package exists to test the library: `linechart/LineChart.swift` is the whole of it, and the rest
-// of that folder is the demo app. See the README for the command.
+// The library is `linechart/LineChart.swift`; the rest of that folder is the demo app. Apps add the package and
+// link the `LineChart` product; the tests run from it too (see the README for the command).
 let package = Package(
     name: "LineChart",
     platforms: [.iOS(.v14)],
@@ -10,8 +10,9 @@ let package = Package(
         .library(name: "LineChart", targets: ["LineChart"])
     ],
     dependencies: [
-        // The version the app's own snapshot tests use, so images come out the same.
-        .package(url: "https://github.com/pointfreeco/swift-snapshot-testing.git", exact: "1.19.7")
+        // Only the tests use it. `Package.resolved` keeps them on 1.19.7, the version the images were made with; the
+        // range leaves an app that adds this package free to move.
+        .package(url: "https://github.com/pointfreeco/swift-snapshot-testing.git", from: "1.19.7")
     ],
     targets: [
         .target(
