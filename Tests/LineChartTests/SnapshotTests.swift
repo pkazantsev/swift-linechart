@@ -5,7 +5,7 @@ import UIKit
 
 /// What the chart looks like, to catch a change of appearance that the other tests can't see: area fill, grid, axes,
 /// background, line width, dot colours. The baselines in `__Snapshots__` are what the chart draws today, defects
-/// included (the labels of the accessibility sizes overlap, the finger line is never visible): a fix changes them,
+/// included (the labels of the accessibility sizes overlap, some are dropped or cut off): a fix changes them,
 /// and the review of its images is the point.
 ///
 /// Set `RECORD_SNAPSHOTS=1` to record every image again; a missing image is recorded by a plain run, which fails.
@@ -47,6 +47,9 @@ struct SnapshotTests {
         let appearance: Appearance
 
         var testDescription: String { "\(size)-\(Int(width))-\(appearance)" }
+
+        /// What the reports give the chart: 240 points on a phone, 0.4 of the width otherwise.
+        var height: CGFloat { width < 400 ? 240 : width * 0.4 }
 
         var imageName: String { appearance.name("\(size.rawValue)-\(Int(width))") }
 
@@ -99,31 +102,40 @@ struct SnapshotTests {
 
     private let dates = ["12/28", "12/29", "12/30", "12/31", "01/01", "01/02", "01/03"]
 
-    /// Items report: one line per item, dots, big numbers shortened, dates under the columns.
+    /// Items report: one line per item, dots, big numbers shortened, dates under the columns, a white plot, as
+    /// `ItemsReportChartView` sets the chart up.
     @Test("The Items report chart, at the report widths and three text sizes, light and dark", arguments: ReportCase.all)
     func itemsReport(_ report: ReportCase) {
         let harness = ChartHarness(
             lines: [[0, 120, 480, 260, 600, 340, 520], [30, 90, 150, 60, 210, 180, 90]],
             xLabels: dates,
             width: report.width,
+            height: report.height,
             contentSize: report.size.category
         )
         prepare(harness, report.appearance)
+        harness.chart.chartBackgroundColor = .white
         harness.chart.shortenBigNumsOnYAxis = true
+        harness.chart.dots.innerRadius = 6
+        harness.chart.dots.innerRadiusHighlighted = 9
+        harness.chart.dots.outerRadius = 8
+        harness.chart.dots.outerRadiusHighlighted = 12
 
         assertImage(of: harness, named: report.imageName)
     }
 
-    /// Orders report: two lines, no dots.
+    /// Orders report: two lines, no dots, a white plot, as `OrdersReportChartView` sets the chart up.
     @Test("The Orders report chart, at the report widths and three text sizes, light and dark", arguments: ReportCase.all)
     func ordersReport(_ report: ReportCase) {
         let harness = ChartHarness(
             lines: [[220, 340, 180, 520, 460, 610, 580], [60, 110, 40, 190, 150, 240, 200]],
             xLabels: dates,
             width: report.width,
+            height: report.height,
             contentSize: report.size.category
         )
         prepare(harness, report.appearance)
+        harness.chart.chartBackgroundColor = .white
         harness.chart.shortenBigNumsOnYAxis = true
         harness.chart.dots.visible = false
 
@@ -146,6 +158,9 @@ struct SnapshotTests {
     func selected(appearance: Appearance) {
         let harness = ChartHarness(lines: [[10, 40, 25, 60, 45, 80, 70], [5, 15, 35, 20, 30, 25, 50]])
         prepare(harness, appearance)
+        // The defaults give a selected dot the size of any other.
+        harness.chart.dots.innerRadiusHighlighted = 10
+        harness.chart.dots.outerRadiusHighlighted = 16
         harness.draw()
 
         harness.chart.selectDataPoint(atIndex: 3)
