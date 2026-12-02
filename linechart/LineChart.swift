@@ -138,7 +138,7 @@ open class LineChart: UIView {
     private var lineLayerStore: [CAShapeLayer] = []
 
     private var chartMargins: UIEdgeInsets = UIEdgeInsets()
-    /// How far below the axis the X labels start, so they clear the lowest Y label (set by `draw`).
+    /// How far below the plot the X labels start, so they clear the lowest Y label (set by `draw`).
     private var xLabelDrop: CGFloat = 0
 
     private var removeAll: Bool = false
@@ -198,8 +198,8 @@ open class LineChart: UIView {
 
         // The axis insets are the least room the labels get. Larger text takes what it needs.
         let lineHeight = ceil(resolvedLabelFont.lineHeight)
-        // The label of the lowest value is centred on its tick, which is the inner margin above the axis,
-        // so it hangs below the axis by half its height less that. The X labels start below it.
+        // The label of the lowest tick is centred on it, and a tick is at most the inner margin above the bottom of the
+        // plot, so the label hangs below the plot by up to half its height less that. The X labels start below it.
         xLabelDrop = max(0, ceil(lineHeight / 2) - chartInnerMargin)
         let topInset = max(y.axis.inset, ceil(lineHeight / 2) - chartInnerMargin)
         let bottomInset = max(y.axis.inset, lineHeight + xLabelDrop + 4)

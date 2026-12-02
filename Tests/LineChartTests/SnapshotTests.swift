@@ -90,12 +90,16 @@ struct SnapshotTests {
         }
         assertSnapshot(
             of: harness.chart,
-            // The text size is part of the traits the image is rendered with: the chart reads it from them when it
-            // draws, and without it the image takes the simulator's own.
+            // The text size and the legibility weight are part of the traits the image is rendered with: the chart reads
+            // them when it draws, and without them an image takes the simulator's own.
             as: .image(
                 precision: 1,
                 perceptualPrecision: 1,
-                traits: UITraitCollection(preferredContentSizeCategory: textSize.category)
+                traits: UITraitCollection(traitsFrom: [
+                    UITraitCollection(preferredContentSizeCategory: textSize.category),
+                    // Not the simulator's Bold Text setting, which changes the glyphs.
+                    UITraitCollection(legibilityWeight: .regular)
+                ])
             ),
             named: name,
             fileID: fileID,

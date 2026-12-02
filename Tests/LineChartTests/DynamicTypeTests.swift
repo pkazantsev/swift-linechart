@@ -152,6 +152,8 @@ struct DynamicTypeTests {
             let harness = try drawn(size: size, width: width, lines: lines, dates: dates)
             try requireVisible(harness.xLabels, atLeast: 1)
             try requireVisible(harness.yLabels, atLeast: 2)
+            // The step below is judged by the width of the dates, so they must have all of it.
+            try requireFullWidth(harness.xLabels + harness.yLabels)
             let bounds = harness.chart.bounds
             let all = harness.xLabels + harness.yLabels
 
