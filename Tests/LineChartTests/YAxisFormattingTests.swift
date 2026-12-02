@@ -147,6 +147,20 @@ struct YAxisFormattingTests {
         #expect(try yLabels(to: 100_000_000_000) == ["0"] + (1...10).map { "\($0)" + String(repeating: "0", count: 10) })
     }
 
+    /// An Int holds up to about 9.22 x 10^18; a tick past it written through one would trap. 20 ticks of 0 to 9.6e18 are
+    /// 5e17 apart, so the top one, 9.5e18, falls between that and 10^19.
+    @Test(
+        "Whole numbers just past what an Int holds are written in full",
+        arguments: [
+            (9.6e18, CGFloat(20), ["0"] + (1...19).map { "\($0 * 5)" + String(repeating: "0", count: 17) }),
+            (1e19, CGFloat(10), ["0"] + (1...10).map { "\($0)" + String(repeating: "0", count: 18) }),
+            (1e20, CGFloat(10), ["0"] + (1...10).map { "\($0)" + String(repeating: "0", count: 19) })
+        ]
+    )
+    func justPastAnInt(largest: Double, tickCount: CGFloat, expected: [String]) throws {
+        #expect(try yLabels(to: CGFloat(largest), tickCount: tickCount, height: 1_200) == expected)
+    }
+
     @Test(
         "T goes on past a thousand of them: 1100T, 1200T, not a mix of 900T and 1000000000000000",
         arguments: [(1e15, 10, 100), (1.2e15, 12, 100), (1.2e18, 12, 100_000)]
@@ -175,9 +189,6 @@ struct YAxisFormattingTests {
     @Test(
         "A value too large for an Int is written in full, without a crash or digits that aren't there",
         arguments: [
-            // Just past what an Int holds (about 9.2 x 10^18), with the shortening off.
-            (1e19, false, ["0"] + (1...10).map { "\($0)" + String(repeating: "0", count: 18) }),
-            (1e20, false, ["0"] + (1...10).map { "\($0)" + String(repeating: "0", count: 19) }),
             // With the shortening off.
             (1e24, false, [
                 "0", "100000000000000000000000", "200000000000000000000000", "299999999999999970000000",
