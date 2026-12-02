@@ -124,15 +124,18 @@ struct YAxisFormattingTests {
         #expect(harness.yTexts.contains("1050"), "\(harness.yTexts)")
     }
 
-    @Test("Ticks too fine for a suffix use the next smaller one: 50,000 apart is 1050K, not 1M1 twice")
-    func fineTicksOfMillionsUseThousands() throws {
-        let harness = ChartHarness(lines: [[0, 1_500_000]], height: 1_200)
+    @Test(
+        "Ticks too fine for a suffix use the next smaller one: 50,000 apart is 1050K, not 1M1 twice",
+        arguments: [(1_500_000.0, "1050K", "1100K"), (1.5e9, "1050M", "1100M"), (1.5e12, "1050B", "1100B")]
+    )
+    func fineTicksUseTheNextSmallerSuffix(largest: Double, first: String, second: String) throws {
+        let harness = ChartHarness(lines: [[0, CGFloat(largest)]], height: 1_200)
         harness.chart.shortenBigNumsOnYAxis = true
         harness.chart.y.grid.count = 30
         harness.draw()
         try requireVisible(harness.yLabels, atLeast: 20)
         #expect(Set(harness.yTexts).count == harness.yTexts.count, "\(harness.yTexts)")
-        #expect(harness.yTexts.contains("1050K") && harness.yTexts.contains("1100K"), "\(harness.yTexts)")
+        #expect(harness.yTexts.contains(first) && harness.yTexts.contains(second), "\(harness.yTexts)")
     }
 
     @Test("Ticks 0.05 apart are written with two decimals")
@@ -169,6 +172,18 @@ struct YAxisFormattingTests {
         harness.chart.shortenBigNumsOnYAxis = true
         harness.draw()
         #expect(harness.yTexts.contains("1100T") && harness.yTexts.contains("1200T"), "\(harness.yTexts)")
+    }
+
+    @Test("T stops at 10^26: a range to 1.2e26 shortens what is below it and writes the ticks from 1e26 in full")
+    func trillionsStopAtTheCutoff() throws {
+        let harness = ChartHarness(lines: [[0, 1.2e26]])
+        harness.chart.shortenBigNumsOnYAxis = true
+        harness.draw()
+        try requireVisible(harness.yLabels, atLeast: 5)
+        // The tick at the top is 1.2e26: 27 digits, not `120000000000000T`.
+        let top = try #require(harness.yTexts.max { $0.count < $1.count })
+        #expect(top.count == 27 && top.allSatisfy(\.isNumber), "\(harness.yTexts)")
+        #expect(harness.yTexts.contains { $0.hasSuffix("T") }, "\(harness.yTexts)")
     }
 
     @Test("Shortened huge values stay exact: each tick of 0 to 1e24 reads as its own multiple of 100,000,000,000T")
