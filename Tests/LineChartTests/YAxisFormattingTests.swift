@@ -3,7 +3,9 @@ import UIKit
 @testable import LineChart
 
 /// The tests of a range compare its whole list of Y labels, bottom to top, so a label left out, repeated or written
-/// another way fails them; the first three check how one value, the top one, is written.
+/// another way fails them; the first three check how one value, the top one, is written. Every label must also be wide
+/// enough for its text: the room for the labels is measured with the same formatting. Small ranges are checked with the
+/// shortening on, as the reports draw them, and off.
 @MainActor
 @Suite("Y axis values")
 struct YAxisFormattingTests {
@@ -12,6 +14,7 @@ struct YAxisFormattingTests {
         harness.chart.shortenBigNumsOnYAxis = shortened
         harness.draw()
         try requireVisible(harness.yLabels, atLeast: 2)
+        try requireFullWidth(harness.yLabels)
         return try #require(harness.yTexts.last)
     }
 
@@ -31,6 +34,7 @@ struct YAxisFormattingTests {
         }
         harness.draw()
         try requireVisible(harness.yLabels, atLeast: 2)
+        try requireFullWidth(harness.yLabels)
         return harness.yTexts
     }
 
@@ -77,21 +81,24 @@ struct YAxisFormattingTests {
         #expect(try yLabels(to: 2_000, shortened: true) == ["0", "200", "400", "600", "800", "1K", "1K2", "1K4", "1K6", "1K8", "2K"])
     }
 
-    @Test("A range under one is written with the decimals its tick step needs")
-    func smallRangesHaveDecimals() throws {
+    @Test("A range under one is written with the decimals its tick step needs", arguments: [false, true])
+    func smallRangesHaveDecimals(shortened: Bool) throws {
         // Whole numbers would make the ticks read 0 0 0 0 0 1 1 1 1 1 1.
-        #expect(try yLabels(to: 1) == ["0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0"])
+        #expect(try yLabels(to: 1, shortened: shortened) == ["0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0"])
     }
 
     @Test(
         "No two Y labels read the same, and each says its tick",
-        arguments: [(1.0, 1.0, 0.1, 1), (3.0, 3.0, 0.5, 1), (0.4, 1.0, 0.1, 1), (0.05, 1.0, 0.1, 1)]
+        arguments: [false, true], [(1.0, 1.0, 0.1, 1), (3.0, 3.0, 0.5, 1), (0.4, 1.0, 0.1, 1), (0.05, 1.0, 0.1, 1)]
     )
-    func smallRangesHaveDistinctLabels(largest: Double, top: Double, step: Double, digits: Int) throws {
+    func smallRangesHaveDistinctLabels(shortened: Bool, range: (largest: Double, top: Double, step: Double, digits: Int)) throws {
+        let (largest, top, step, digits) = range
         let harness = ChartHarness(lines: [[0, CGFloat(largest)]])
+        harness.chart.shortenBigNumsOnYAxis = shortened
 
         harness.draw()
         try requireVisible(harness.yLabels, atLeast: 2)
+        try requireFullWidth(harness.yLabels)
         // One label per height: a repeated text isn't a label drawn twice.
         try #require(Set(harness.yLabels.map(\.frame.minY)).count == harness.yLabels.count)
         // A tick every `step`, from 0 to the top of the axis (the chart's domain reaches at least 1), each written with the
@@ -107,15 +114,16 @@ struct YAxisFormattingTests {
     /// plain 0.
     @Test(
         "A tick at zero is never written as minus zero",
-        arguments: [
+        arguments: [false, true], [
             (-0.05, 0.05, ["0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0"]),
             (-0.05, 0.0, ["0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0"]),
             // -0.3 / 0.1 is a hair above -3 in floating point, so the lowest tick is -0.2.
             (-0.3, 0.3, ["-0.2", "-0.1", "0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0"])
         ]
     )
-    func zeroHasNoSign(lowest: Double, highest: Double, expected: [String]) throws {
-        #expect(try yLabels(from: CGFloat(lowest), to: CGFloat(highest), height: 1_200) == expected)
+    func zeroHasNoSign(shortened: Bool, range: (lowest: Double, highest: Double, expected: [String])) throws {
+        let labels = try yLabels(from: CGFloat(range.lowest), to: CGFloat(range.highest), shortened: shortened, height: 1_200)
+        #expect(labels == range.expected)
     }
 
     @Test("Ticks closer than a tenth of K are written in full, so no two labels read the same")
@@ -134,10 +142,10 @@ struct YAxisFormattingTests {
         #expect(labels == ["0"] + (1...30).map { "\($0 * 50)\(suffix)" })
     }
 
-    @Test("Ticks 0.05 apart are written with two decimals")
-    func hundredths() throws {
+    @Test("Ticks 0.05 apart are written with two decimals", arguments: [false, true])
+    func hundredths(shortened: Bool) throws {
         // 20 ticks asked for in a tall chart, so none are thinned out and the step is 0.05.
-        let labels = try yLabels(to: 1, tickCount: 20, height: 1_200)
+        let labels = try yLabels(to: 1, shortened: shortened, tickCount: 20, height: 1_200)
         #expect(labels == (0...20).map { "\($0 / 20)." + String(format: "%02d", $0 % 20 * 5) })
     }
 
