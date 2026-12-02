@@ -103,6 +103,8 @@ struct YAxisFormattingTests {
         try requireVisible(harness.yLabels, atLeast: 2)
         // "-0.5" is a value; "-0.0" and "-0.00" are zero with a sign.
         #expect(harness.yTexts.allSatisfy { text in !text.hasPrefix("-") || text.contains { "123456789".contains($0) } })
+        // The zero tick is still there, written without a sign: a label left out would pass the check above.
+        #expect(harness.yTexts.contains { Double($0) == 0 && !$0.hasPrefix("-") }, "\(harness.yTexts)")
     }
 
     @Test("Shortened ticks closer than a tenth of the suffix are written in full, so no two labels read the same")
@@ -115,6 +117,17 @@ struct YAxisFormattingTests {
         try requireVisible(harness.yLabels, atLeast: 20)
         #expect(Set(harness.yTexts).count == harness.yTexts.count, "\(harness.yTexts)")
         #expect(harness.yTexts.contains("1050"), "\(harness.yTexts)")
+    }
+
+    @Test("The same for millions: ticks 50,000 apart are written in full, not as 1M1 twice")
+    func fineTicksOfMillionsAreNotShortened() throws {
+        let harness = ChartHarness(lines: [[0, 1_500_000]], height: 1_200)
+        harness.chart.shortenBigNumsOnYAxis = true
+        harness.chart.y.grid.count = 30
+        harness.draw()
+        try requireVisible(harness.yLabels, atLeast: 20)
+        #expect(Set(harness.yTexts).count == harness.yTexts.count, "\(harness.yTexts)")
+        #expect(harness.yTexts.contains("1050000") && harness.yTexts.contains("1100000"), "\(harness.yTexts)")
     }
 
     @Test("Ticks 0.05 apart are written with two decimals")
