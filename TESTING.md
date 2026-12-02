@@ -1,6 +1,6 @@
 # How the tests are checked
 
-The suite in `Tests/LineChartTests` runs in under a second. That tells you it passes, not that it is any good, so the tests were checked as well, by changing the chart and watching what the tests do. This page says what was checked, why, and how to do it again when the tests or the chart change.
+The suite in `Tests/LineChartTests` runs in a few seconds. That tells you it passes, not that it is any good, so the tests were checked as well, by changing the chart and watching what the tests do. This page says what was checked, why, and how to do it again when the tests or the chart change.
 
 ## Why not just unit tests
 
@@ -41,14 +41,30 @@ The pattern the suite uses, so that a fix is recognised and a different change i
 Copy `Package.swift`, `linechart` and `Tests` to a scratch folder, make the change in the copy, and run
 
 ```bash
-xcodebuild -workspace . -scheme LineChart -destination 'platform=iOS Simulator,name=iPad mini (A17 Pro),OS=26.5' test
+xcodebuild -workspace . -scheme LineChart -destination 'platform=iOS Simulator,name=iPad mini (A17 Pro),OS=26.5' -skip-testing:LineChartTests/SnapshotTests test
 ```
 
-for each change on its own. In the output, a correct fix shows only `Known issue was not recorded` lines, for the tests of the defect it fixes. A wrong fix shows a failure of another kind (`Expectation failed`, a `#require`), or has to be rejected by a new check. The scripts that drove the runs (a list of fixes, wrong fixes and breakages, applied by text replacement, on three simulators) were throwaway and are not kept here: they match the source's text and break with every edit of it.
+for each change on its own, without the snapshot tests (a fix that changes what the chart draws fails them on purpose; see below). In the output, a correct fix shows only `Known issue was not recorded` lines, for the tests of the defect it fixes. A wrong fix shows a failure of another kind (`Expectation failed`, a `#require`), or has to be rejected by a new check. The scripts that drove the runs (a list of fixes, wrong fixes and breakages, applied by text replacement, on three simulators) were throwaway and are not kept here: they match the source's text and break with every edit of it.
+
+## Snapshots
+
+`SnapshotTests.swift` records what the chart looks like (swift-snapshot-testing, the version the app uses), for what the other tests can't see: area fill, grid, axes, background, line width and the colours of lines, dots and labels. The images are in `Tests/LineChartTests/__Snapshots__`:
+
+* the two report charts as the app sets them up (the chart settings, plot background and height the report views use), at the three report widths (343, 565 and 735 points) and three text sizes (large and two accessibility sizes), and a few charts that turn on everything the library can draw, a selected column, a bare chart and custom colours, each in light and in dark mode (a `-dark` suffix): 44 images;
+* **today's drawing, defects included.** At the accessibility sizes (24 of the 44 images) the last X label is cut off at the right edge; the Y labels overlap in 20 of them, some X labels are dropped in 12, at the largest size the X labels run into the bottom edge (at accessibility large the `/` just touches it), and the Y label `0` crowds the first X label. A fix changes them, and reading the new images next to the old ones is the review of that fix. Don't re-record to make a test pass: look at what changed first;
+* **dark mode is set up as an app would:** the chart's appearance overridden, the system background behind it and the system label colour for its text. The chart's own colours (lines, grid, axes, dots) are fixed, so where nothing fills the plot (the selected-column image) the grid is nearly white on black and the axes are dim; the report charts keep the white plot the app gives them. The chart bakes a colour into its layers with the *system's* appearance, not its own, so a test that sets a system colour on the chart has to resolve it for the appearance it tests (see `customColours`), or its image depends on the machine's setting;
+* compared with `precision: 1`, so every pixel must match, because a grid line or an axis is under one per cent of the pixels (swift-snapshot-testing converts both images to 8-bit sRGB first, so a change only outside sRGB, such as the selected dot's highlight, can pass);
+* no image has a Y value of 1,000 or more, so the shortening of big numbers is covered by the unit tests only;
+* made on the iOS 26.5 simulator in US English. Another runtime draws text slightly differently and fails them.
+
+The suite passes with the simulator in light or in dark mode. A missing image is recorded by a plain run, which fails; `TEST_RUNNER_RECORD_SNAPSHOTS=1` in front of `xcodebuild` records every image again (`xcodebuild` passes only variables with that prefix to the tests; a plain `RECORD_SNAPSHOTS=1` does nothing and the run passes). The selected column's image is stored with a wider colour range than the others, because the highlighted dot's colour is lightened past what sRGB holds, and a viewer that ignores its colour profile shows the whole image muted.
+
+A fix that changes what the chart draws (keeping the axes apart, thinning the Y labels, the Dynamic Type layout) fails the snapshots it changes, on purpose: the correct-fix check above runs without them (`-skip-testing:LineChartTests/SnapshotTests`), and the images are re-recorded in the pull request of the fix, after reading them.
+
+The same breakages as above were run against the snapshots: the six that change appearance only (no area fill, no background, no grid, no axes, thicker lines, dots not lightened) are caught by them.
 
 ## What this does not cover
 
-* **Appearance.** Area fill, grid, axes, background, line width and the highlighted dot's colour can change unnoticed. Snapshot tests are meant to cover them.
 * **A text size change on iOS 17 and later.** UIKit redraws a view whose drawing read a changed trait by itself, so a fix that forgets to ask for the redraw passes here and fails on iOS 14 to 16. The layout change has to ask for the redraw explicitly.
 * **A few wrong fixes still pass.** They are listed in the pull request that added the suite, under Known limitations.
 * **iOS 14.5.** Nothing was run there. The tests depend on system font metrics, so they are pinned to one simulator runtime.

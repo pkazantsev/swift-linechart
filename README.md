@@ -138,12 +138,15 @@ The Swift package at the root exists for the tests (Swift Testing). The Xcode pr
 point `xcodebuild` at the folder:
 
 ```bash
-xcodebuild -workspace . -scheme LineChart -destination 'platform=iOS Simulator,name=iPad mini (A17 Pro),OS=26.5' test
+xcodebuild -workspace . -scheme LineChart -destination 'platform=iOS Simulator,name=iPad mini (A17 Pro),OS=26.5' -testLanguage en -testRegion US test
 ```
 
 A known defect is a test wrapped in `withKnownIssue`: the run passes and reports it. Fixing the defect
 makes that test fail until the wrapper is removed. Inputs that crash or hang the process are disabled
 tests in `TrapTests.swift`.
+
+`SnapshotTests.swift` compares the chart with images in `Tests/LineChartTests/__Snapshots__`, made on the iOS 26.5 simulator
+in US English (`-testLanguage en -testRegion US`); `TEST_RUNNER_RECORD_SNAPSHOTS=1` in front of `xcodebuild` records them again (`xcodebuild` passes only variables with that prefix to the tests).
 
 [TESTING.md](TESTING.md) says how the tests themselves were checked (breakages, correct and wrong fixes) and how to
 write a known-issue test that recognises a fix.
