@@ -4,6 +4,9 @@
 
 ## Usage
 
+Add the package (`https://github.com/pkazantsev/swift-linechart`) in Xcode or in your `Package.swift`, link the `LineChart`
+product, and `import LineChart`.
+
 ```swift
 var lineChart = LineChart()
 lineChart.addLine([3, 4, 9, 11, 13, 15])
