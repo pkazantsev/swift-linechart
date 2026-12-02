@@ -19,9 +19,9 @@ Each is run on a copy of the package, on its own, with the whole suite.
 | Check | What is changed | The tests must |
 | --- | --- | --- |
 | **Breakages** | One behaviour of `LineChart.swift` broken at a time (a margin, a sign, a clamp, a removed call): about 85 of them | Fail. Only changes of appearance may survive. |
-| **Correct fixes** | A proper fix of each recorded defect and crash, one at a time. Where a defect has more than one reasonable fix (shortened values, small ranges, keeping the axes apart, scaling), each of them | Fail only in the wrapper of the defect fixed, with "Known issue was not recorded". A crash fix is applied with its disabled test enabled, and must pass. |
+| **Correct fixes** | A proper fix of each recorded defect and crash, one at a time. Where a defect has more than one reasonable fix (keeping the axes apart, scaling), each of them. The shortened values and small ranges were checked this way until they were fixed (`1K5` or `1.5K`, `0.5` or `0,5`); the tests now fix one way of writing each | Fail only in the wrapper of the defect fixed, with "Known issue was not recorded". A crash fix is applied with its disabled test enabled, and must pass. |
 | **Wrong fixes** | Plausible but wrong fixes of each defect, one at a time: hiding the chart instead of clearing it, dropping repeated labels instead of telling them apart, clamping the value passed to the delegate but not the position, fixing one branch of two, redrawing for only some changes, shrinking text to fit, shifting the line away from its dots | Fail for a reason other than the wrapper of the defect they claim to fix. |
-| **All fixes together** | Every correct fix, on top of the Dynamic Type layout, with every wrapper removed and every disabled test enabled | Pass in full. Run once with each way of writing shortened values and small ranges. |
+| **All fixes together** | Every correct fix, on top of the Dynamic Type layout, with every wrapper removed and every disabled test enabled | Pass in full. The tests name one way of writing shortened values (`1K5`) and small ranges (`0.5`): another way fails them on purpose, so change the tests together with the format. |
 | **Repeats and environment** | The suite 15 times in a row (`-test-iterations 15`), and at the smallest and the largest text size with the simulator in dark mode | Pass every time. |
 
 The Dynamic Type layout was checked the same way, by breaking it one change at a time: a label font that ignores the chart's traits, no redraw when the text size changes, none when the chart's size changes, a redraw for every change of traits, no thinning of the Y ticks, no gap between X labels, no room for the last X label, X labels not moved below the lowest Y label, X labels as tall as the axis inset, no room for the first date, Y labels centred in the margin instead of by the axis, only the first date drawn, a step between dates that is too wide, too small for long dates, or none at all, the last date left out, and date frames wider than their text. Each one fails the suite. Two of them show only in a particular test: newer iOS versions (the iOS 26.5 the tests run on among them; where it starts isn't established here) redraw a view whose `draw(_:)` read its traits, so the chart redrawing after a text size change doesn't prove it asks, and few of the tested widths come near the gap between X labels, so a test sweeps the widths.
@@ -43,10 +43,12 @@ The pattern the suite uses, so that a fix is recognised and a different change i
 Copy `Package.swift`, `linechart` and `Tests` to a scratch folder, make the change in the copy, and run
 
 ```bash
-xcodebuild -workspace . -scheme LineChart -destination 'platform=iOS Simulator,name=iPad mini (A17 Pro),OS=26.5' -skip-testing:LineChartTests/SnapshotTests test
+xcodebuild -workspace . -scheme LineChart -destination 'platform=iOS Simulator,name=iPad mini (A17 Pro),OS=26.5' -testLanguage en -testRegion US -skip-testing:LineChartTests/SnapshotTests test
 ```
 
 for each change on its own, without the snapshot tests (a fix that changes what the chart draws fails them on purpose; see below). In the output, a correct fix shows only `Known issue was not recorded` lines, for the tests of the defect it fixes. A wrong fix shows a failure of another kind (`Expectation failed`, a `#require`), or has to be rejected by a new check. The scripts that drove the runs (a list of fixes, wrong fixes and breakages, applied by text replacement, on three simulators) were throwaway and are not kept here: they match the source's text and break with every edit of it.
+
+The tests expect US English: Y labels use the locale's decimal separator (`0.5`, not `0,5`), so the command pins it. One test sets the chart's own locale to Russian and French to check the comma.
 
 ## Snapshots
 

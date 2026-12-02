@@ -103,7 +103,9 @@ open class LineChart: UIView {
     }
     /// Replace big numbers with -k and -m prefixed on Y axis
     public var shortenBigNumsOnYAxis: Bool = false
-    
+    /// The locale Y values with decimals are written in, for its decimal separator (`0.5`, `0,5`): the device's.
+    var locale: Locale = .autoupdatingCurrent
+
     public var x: Coordinate = Coordinate()
     public var y: Coordinate = Coordinate()
 
@@ -748,24 +750,63 @@ open class LineChart: UIView {
         }
     }
 
+    /**
+     * The text of a Y label. With `shortenBigNumsOnYAxis` a value from a thousand up is written with the largest
+     * suffix it reaches (K, M, B, T) and at most one decimal, which follows the suffix as in `1K5`, as long as the
+     * ticks are at least a tenth of the suffix apart (100 or more for K): finer ones would repeat (`1K1`, `1K1`), so
+     * the next smaller suffix is used (`1050M` for ticks 50 million apart), and below K the value is written in full.
+     * Values of 10^26 and more are written in full, where the tenths of T stop being exact.
+     * Otherwise a value is a whole number, unless the ticks are less than one apart, when it has as many
+     * decimals as that step needs, so that neighbouring labels differ.
+     */
     private func formatYValue(_ value: CGFloat) -> String {
-        let source = Float(round(value))
-        if shortenBigNumsOnYAxis {
-            let steps = [(1_000_000 as Float, "M"), (1_000 as Float, "K")]
-            for aStep in steps {
-                if source >= aStep.0 {
-                    let frac = Float(value) / aStep.0
-                    let part = Int(round(frac.truncatingRemainder(dividingBy: floor(frac) * 10)))
-                    let partStr = part != 0 ? String(String(part).first!) : ""
-                    return "\(Int(frac))\(aStep.1)\(partStr)"
-                }
+        // Up to 10^26 the tenths of T are at most 10^15, where the rounding error of the division is well under half a
+        // tenth, so every digit is right; above that they would gain digits that aren't there, and the value is written
+        // in full.
+        if shortenBigNumsOnYAxis, value >= 1_000, value < 1e26 {
+            let units: [(CGFloat, String)] = [(1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")]
+            // The largest suffix the value reaches and the ticks are fine enough for; the next smaller one otherwise.
+            if let (unit, suffix) = units.first(where: { value >= $0.0 && y.ticks.2 >= $0.0 / 10 }) {
+                // Ticks are multiples of their step, so they are whole tenths of the unit.
+                let tenths = Int(round(value / unit * 10))
+                let decimal = tenths % 10 != 0 ? String(tenths % 10) : ""
+                return "\(tenths / 10)\(suffix)\(decimal)"
             }
         }
-        return String(Int(source))
+        let digits = yFractionDigits
+        guard digits > 0 else { return wholeNumber(value) }
+        // A value that rounds to zero is written as 0, not as -0.0: the first tick can be minus zero, and the tick at zero,
+        // worked out as the first tick plus k steps, can miss it by a hair (about -5.6e-17).
+        let written = round(value * pow(10, CGFloat(digits))) == 0 ? 0 : value
+        let formatter = NumberFormatter()
+        formatter.locale = locale
+        formatter.numberStyle = .decimal
+        formatter.usesGroupingSeparator = false
+        formatter.minimumFractionDigits = digits
+        formatter.maximumFractionDigits = digits
+        return formatter.string(from: NSNumber(value: Double(written))) ?? wholeNumber(value)
     }
-    
-    
-    
+
+    /// The value rounded to a whole number. One too large for an `Int` is written from the shortest digits that give
+    /// the `Double` back, then zeros (10^23 is `1` and 23 zeros), not from its binary expansion (`9999999999999999161…`).
+    /// Above about 10^127 `Decimal` can't hold the value, and the digits of the binary number are written.
+    private func wholeNumber(_ value: CGFloat) -> String {
+        let rounded = round(value)
+        if rounded.isFinite && abs(rounded) >= 9e18 {
+            return Decimal(string: "\(Double(rounded))")?.description ?? String(format: "%.0f", Double(rounded))
+        }
+        return String(Int(rounded))
+    }
+
+    /// How many decimals a tick step less than one needs to tell neighbouring ticks apart: 0.5 and 0.2 need
+    /// one, 0.05 two.
+    private var yFractionDigits: Int {
+        let step = y.ticks.2
+        guard step.isFinite, step > 0, step < 1 else { return 0 }
+        // 15 digits are all a Double has.
+        return min(15, Int(ceil(-log10(Double(step)) - 1e-9)))
+    }
+
     /**
      * Add line chart
      */
