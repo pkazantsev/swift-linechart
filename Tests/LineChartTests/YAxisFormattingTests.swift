@@ -156,22 +156,59 @@ struct YAxisFormattingTests {
         #expect(harness.yTexts.allSatisfy { $0 == "0" || (["1", "2", "3", "4", "5", "6", "7", "8", "9"].contains($0.first) && $0.dropFirst().allSatisfy { $0 == "0" }) }, "\(harness.yTexts)")
     }
 
-    @Test("A value too large for an Int is written in full, without a crash or digits that aren't there")
-    func hugeValues() throws {
+    @Test("T goes on past a thousand of them: 1100T, 1200T, not a mix of 900T and 1000000000000000")
+    func trillionsGoOn() throws {
+        for largest in [1e15, 1.2e15, 1.2e18] {
+            let harness = ChartHarness(lines: [[0, CGFloat(largest)]])
+            harness.chart.shortenBigNumsOnYAxis = true
+            harness.draw()
+            try requireVisible(harness.yLabels, atLeast: 5)
+            #expect(harness.yTexts.allSatisfy { $0 == "0" || $0.hasSuffix("T") }, "\(largest): \(harness.yTexts)")
+        }
+        let harness = ChartHarness(lines: [[0, 1.2e15]])
+        harness.chart.shortenBigNumsOnYAxis = true
+        harness.draw()
+        #expect(harness.yTexts.contains("1100T") && harness.yTexts.contains("1200T"), "\(harness.yTexts)")
+    }
+
+    @Test("Shortened huge values stay exact: each tick of 0 to 1e24 reads as its own multiple of 100,000,000,000T")
+    func shortenedHugeValues() throws {
         let harness = ChartHarness(lines: [[0, 1e24]])
         harness.chart.shortenBigNumsOnYAxis = true
         harness.draw()
+        try requireVisible(harness.yLabels, atLeast: 5)
+        let tenthsOfT = harness.yTexts.compactMap { $0 == "0" ? 0 : Int($0.dropLast()) }
+        try #require(tenthsOfT.count == harness.yTexts.count)
+        // The ticks carry a float error in the last digits (3 x 10^23 comes out a hair low); T hides it.
+        #expect(tenthsOfT.sorted() == (0..<tenthsOfT.count).map { $0 * 100_000_000_000 }, "\(harness.yTexts)")
+    }
+
+    @Test("A value too large for an Int is written in full, without a crash or digits that aren't there")
+    func hugeValues() throws {
+        // With the shortening off, and with it on above 9 x 10^26, where the tenths of T stop being exact.
+        for (largest, shortened) in [(1e24, false), (1e30, true)] {
+            try checkHugeValues(largest: largest, shortened: shortened)
+        }
+    }
+
+    private func checkHugeValues(largest: Double, shortened: Bool) throws {
+        let harness = ChartHarness(lines: [[0, CGFloat(largest)]])
+        harness.chart.shortenBigNumsOnYAxis = shortened
+        harness.draw()
         try requireVisible(harness.yLabels, atLeast: 2)
-        // From 10^15 up values are written in full, whole numbers, from the shortest digits that give the value back (a
+        // Values too large for an Int are written in full, whole numbers, from the shortest digits that give the value back (a
         // Double holds 17 at most), then zeros: not the digits of the nearest binary number (10^23 as
         // 99999999999999991611392). The ticks carry the error of working them out (3 x 10^23 comes out a hair low).
         #expect(harness.yTexts.allSatisfy { label in label.allSatisfy(\.isNumber) && label.reversed().drop { $0 == "0" }.count <= 17 }, "\(harness.yTexts)")
-        #expect(harness.yTexts.contains("100000000000000000000000"), "\(harness.yTexts)")
-        // Each label is its own tick, not one text repeated: the k-th is k x 10^23, give or take the error of the ticks.
+        // The ticks are a tenth of the largest value apart.
+        let step = largest / 10
+        let oneStep = "1" + String(repeating: "0", count: Int(log10(step).rounded()))
+        #expect(harness.yTexts.contains(oneStep), "\(harness.yTexts)")
+        // Each label is its own tick, not one text repeated: the k-th is k steps, give or take the error of the ticks.
         let values = harness.yTexts.compactMap(Double.init).sorted()
         try #require(values.count == harness.yTexts.count && values.count >= 5)
         for (index, value) in values.enumerated() {
-            #expect(abs(value - Double(index) * 1e23) <= 1e16, "\(harness.yTexts)")
+            #expect(abs(value - Double(index) * step) <= step / 1e7, "\(harness.yTexts)")
         }
         #expect((harness.yTexts.last?.count ?? 0) > 15, "\(harness.yTexts)")
     }
