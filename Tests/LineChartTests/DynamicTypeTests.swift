@@ -81,14 +81,8 @@ struct DynamicTypeTests {
         let pairs = harness.xLabels.flatMap { x in
             harness.yLabels.filter { $0.frame.intersects(x.frame) }.map { (x: x, y: $0) }
         }
-        // The known defect: only the first X label runs into the lowest Y labels.
-        try #require(pairs.allSatisfy { $0.x === harness.xLabels.first })
 
-        withKnownIssue("Neither the margins nor the first X label make room for the lowest Y label") {
-            #expect(pairs.isEmpty)
-        } when: {
-            size.isAccessibilityCategory
-        }
+        #expect(pairs.isEmpty)
     }
 
     @Test("X labels don't overlap each other", arguments: sizes, widths)
@@ -99,34 +93,32 @@ struct DynamicTypeTests {
         #expect(overlappingNeighbours(harness.xLabels) == 0)
     }
 
+    /// Dates that touch read as one, and at a few widths they would only just not overlap.
+    @Test("X labels keep a gap between them at every width", arguments: sizes)
+    func xLabelsKeepAGap(size: UIContentSizeCategory) throws {
+        for width in stride(from: 250 as CGFloat, through: 800, by: 3) {
+            let harness = try drawn(size: size, width: width)
+            try requireVisible(harness.xLabels, atLeast: 2)
+            let gaps = zip(harness.xLabels, harness.xLabels.dropFirst()).map { $1.frame.minX - $0.frame.maxX }
+
+            #expect(gaps.allSatisfy { $0 >= 4 }, "at \(width) points")
+        }
+    }
+
     @Test("Y labels don't overlap each other", arguments: sizes, widths)
     func yLabelsDoNotOverlap(size: UIContentSizeCategory, width: CGFloat) throws {
         let harness = try drawn(size: size, width: width)
         try requireVisible(harness.yLabels, atLeast: 2)
-        let atDefaultSize = try drawn(size: .large, width: width)
-        let overlaps = overlappingNeighbours(harness.yLabels)
-        // The known defect labels the ticks of the default size, so no other texts appear while it lasts.
-        try #require(overlaps == 0 || Set(harness.yTexts).isSubset(of: atDefaultSize.yTexts))
 
-        withKnownIssue("Every tick is labelled whatever the label height") {
-            #expect(overlaps == 0)
-        } when: {
-            size.isAccessibilityCategory
-        }
+        #expect(overlappingNeighbours(harness.yLabels) == 0)
     }
 
     @Test("X labels get the height their text needs", arguments: sizes, widths)
     func xLabelHeight(size: UIContentSizeCategory, width: CGFloat) throws {
         let harness = try drawn(size: size, width: width)
         try requireVisible(harness.xLabels, atLeast: 2)
-        // The known defect: the height stays that of the 24 pt inset.
-        try #require(harness.xLabels.allSatisfy { $0.frame.height == 24 || $0.frame.height >= $0.font.lineHeight })
 
-        withKnownIssue("The label height is the axis inset") {
-            #expect(harness.xLabels.allSatisfy { $0.frame.height >= $0.font.lineHeight })
-        } when: {
-            size.isAccessibilityCategory
-        }
+        #expect(harness.xLabels.allSatisfy { $0.frame.height >= $0.font.lineHeight })
     }
 
     @Test("No label leaves the chart", arguments: sizes, widths)
@@ -138,17 +130,7 @@ struct DynamicTypeTests {
         let all = harness.xLabels + harness.yLabels
 
         #expect(all.allSatisfy { $0.frame.minX >= 0 && $0.frame.minY >= 0 && $0.frame.maxY <= bounds.maxY })
-        #expect(harness.yLabels.allSatisfy { $0.frame.maxX <= bounds.maxX })
-        // The known defect: only the last X label overhangs, still centred on the last column.
-        let last = try #require(harness.xLabels.last)
-        try #require(harness.xLabels.dropLast().allSatisfy { $0.frame.maxX <= bounds.maxX })
-        let lastColumn = try harness.x(ofColumn: 6)
-        try #require(last.frame.maxX <= bounds.maxX || abs(last.frame.midX - lastColumn) <= 1)
-        withKnownIssue("The right margin doesn't depend on the X label width") {
-            #expect(last.frame.maxX <= bounds.maxX)
-        } when: {
-            size.isAccessibilityCategory
-        }
+        #expect(all.allSatisfy { $0.frame.maxX <= bounds.maxX })
     }
 
     @Test("A text size change while the chart is on screen redraws it for that size")
@@ -157,7 +139,6 @@ struct DynamicTypeTests {
             (.large, .accessibilityExtraExtraLarge),
             (.accessibilityExtraExtraLarge, .large)
         ]
-        var redrawn: [Bool] = []
         for (old, new) in changes {
             let harness = try drawn(size: old, width: 343)
             let stale = harness.layout
@@ -168,23 +149,36 @@ struct DynamicTypeTests {
             harness.flush()
 
             try #require(harness.chart.traitCollection.preferredContentSizeCategory == new)
-            let changed = harness.layout
-            // Either nothing changed, which is the known defect, or it is what a chart launched at this size draws.
-            try #require(changed == stale || changed == fitted)
-            redrawn.append(changed == fitted)
+            // What a chart launched at the new size draws, in both directions.
+            #expect(harness.layout == fitted)
         }
-        // A change that is noticed in one direction only is not a fix.
-        try #require(redrawn.allSatisfy { $0 } || redrawn.allSatisfy { !$0 })
-        withKnownIssue("The font is resolved once, when the chart is created") {
-            #expect(redrawn.allSatisfy { $0 })
-        }
+    }
+
+    /// iOS 17 and later invalidate a view whose `draw(_:)` read its traits, so the chart redrawing after a text size
+    /// change doesn't show that it asks. Earlier systems only redraw when asked.
+    @Test("A change of text size asks the chart to draw again, and another change of traits doesn't")
+    func textSizeChangeAsksForRedraw() throws {
+        let harness = try drawn(size: .large, width: 343)
+        harness.chart.layer.displayIfNeeded()
+        try #require(!harness.chart.layer.needsDisplay())
+
+        // The traits before the change: the same text size, another width class.
+        let otherWidthClass = UITraitCollection(traitsFrom: [
+            harness.chart.traitCollection,
+            UITraitCollection(horizontalSizeClass: .compact)
+        ])
+        harness.chart.traitCollectionDidChange(otherWidthClass)
+        #expect(!harness.chart.layer.needsDisplay())
+
+        // The traits before the change: another text size.
+        harness.chart.traitCollectionDidChange(UITraitCollection(preferredContentSizeCategory: .accessibilityLarge))
+        #expect(harness.chart.layer.needsDisplay())
     }
 
     @Test("A chart that changes size redraws itself to fit")
     func sizeChange() throws {
         // Growing in width, in height, and shrinking in both.
         let sizes = [CGSize(width: 700, height: 240), CGSize(width: 343, height: 320), CGSize(width: 300, height: 200)]
-        var redrawn: [Bool] = []
         for size in sizes {
             let harness = try drawn(size: .large, width: 343)
             let stale = harness.layout
@@ -195,20 +189,8 @@ struct DynamicTypeTests {
             harness.flush()
 
             try #require(harness.chart.bounds.size == size)
-            let resized = harness.layout
-            // Either nothing moved, which is the known defect, or it is what a chart of this size draws.
-            try #require(resized == stale || resized == fitted)
-            redrawn.append(resized == fitted)
-
-            // The app asks for one itself after a change of width.
-            harness.draw()
-
+            // What a chart of this size draws, with nobody asking for it.
             #expect(harness.layout == fitted)
-        }
-        // A change that is noticed for some sizes only is not a fix.
-        try #require(redrawn.allSatisfy { $0 } || redrawn.allSatisfy { !$0 })
-        withKnownIssue("Nothing asks for a redraw when the bounds change") {
-            #expect(redrawn.allSatisfy { $0 })
         }
     }
 }

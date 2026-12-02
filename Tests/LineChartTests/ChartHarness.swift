@@ -27,8 +27,6 @@ struct ChartHarness {
         chart.chartInnerMargin = 8
         chart.y.axis.inset = 24
         chart.delegate = delegate
-        // The font the chart would have after launching at this text size: it only looks once.
-        chart.labelFont = Self.labelFont(at: contentSize)
         for line in lines {
             chart.addLine(line)
         }
