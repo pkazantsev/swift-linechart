@@ -72,8 +72,8 @@ The labels follow the text size the user has chosen, and the chart draws itself 
 when its size does. It makes room for the labels: the margins grow with the text, the Y axis shows only as many
 values as fit above one another (`y.grid.count` is the most it asks for), and when the X labels don't fit side by
 side the chart draws every second, third, ... one. `x.axis.inset` and `y.axis.inset` are the least room the
-labels get. The dates start below the lowest Y label, which hangs below the bottom of the plot by up to half its height less
-`chartInnerMargin`, so with an inner margin of 0 the bottom margin is larger than it used to be.
+labels get. The dates start below the lowest Y label, which can hang below the bottom of the plot by up to half its height less
+`chartInnerMargin` (the chart keeps room for that), so with an inner margin of 0 the bottom margin is larger than it used to be.
 
 Set `labelFont` to use a font of your own instead of `labelTextStyle`. The chart uses it as it is and doesn't
 scale it, so set it again when the text size changes.

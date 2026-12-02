@@ -199,7 +199,8 @@ open class LineChart: UIView {
         // The axis insets are the least room the labels get. Larger text takes what it needs.
         let lineHeight = ceil(resolvedLabelFont.lineHeight)
         // The label of the lowest tick is centred on it, and a tick is at most the inner margin above the bottom of the
-        // plot, so the label hangs below the plot by up to half its height less that. The X labels start below it.
+        // plot, so the label can hang below the plot by up to half its height less that. The X labels start below that,
+        // whether or not the label reaches so far.
         xLabelDrop = max(0, ceil(lineHeight / 2) - chartInnerMargin)
         let topInset = max(y.axis.inset, ceil(lineHeight / 2) - chartInnerMargin)
         let bottomInset = max(y.axis.inset, lineHeight + xLabelDrop + 4)

@@ -175,9 +175,11 @@ struct DynamicTypeTests {
             let gaps = zip(harness.xLabels, harness.xLabels.dropFirst()).map { $1.frame.minX - $0.frame.maxX }
             #expect(gaps.allSatisfy { $0 >= 4 })
             // Not too few: a step one smaller would have put the dates less than 5 points apart, so it didn't fit.
+            // Judged by the width of the text, not by the frames the chart gave it (a point is allowed for how it measures).
             let columnSpacing = try harness.x(ofColumn: 1) - harness.x(ofColumn: 0)
-            let labelWidth = try #require(harness.xLabels.first?.frame.width)
-            #expect(step == 1 || CGFloat(step - 1) * columnSpacing - labelWidth < 5)
+            let font = try #require(harness.xLabels.first?.font)
+            let textWidth = dates.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+            #expect(step == 1 || CGFloat(step - 1) * columnSpacing - textWidth < 5 + 1)
             // The margin can be wider than the Y labels, which stay by the axis, 4 points from it.
             let axis = try harness.x(ofColumn: 0) - harness.chart.chartInnerMargin
             #expect(harness.yLabels.allSatisfy { axis - $0.frame.maxX >= 3 && axis - $0.frame.maxX <= 5 })
