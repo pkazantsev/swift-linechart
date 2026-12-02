@@ -185,7 +185,7 @@ struct YAxisFormattingTests {
 
     @Test("A value too large for an Int is written in full, without a crash or digits that aren't there")
     func hugeValues() throws {
-        // With the shortening off, and with it on above 9 x 10^26, where the tenths of T stop being exact.
+        // With the shortening off, and with it on above 10^26, where the tenths of T stop being exact.
         for (largest, shortened) in [(1e24, false), (1e30, true)] {
             try checkHugeValues(largest: largest, shortened: shortened)
         }
