@@ -73,7 +73,7 @@ when its size does. It makes room for the labels: the margins grow with the text
 values as fit above one another (`y.grid.count` is the most it asks for), and when the widest date doesn't fit between two neighbouring columns the chart draws every second, third, ... one (the step is sized for the widest date, whichever dates are drawn). `x.axis.inset` and `y.axis.inset` are the least room the
 labels get. The dates start below the lowest Y label, which can hang below the bottom of the plot by at most half its height less
 `chartInnerMargin` (the chart keeps room for that), so with an inner margin of 0 the bottom margin is larger than it used to be.
-A chart too small for its labels (the room they need would leave less than half of the plot the axis insets give) keeps the axis
+A chart too small for its labels (the room they need would leave less than half of the room for the data that the axis insets give) keeps the axis
 insets instead: the labels may overlap or leave the chart, but the data is still drawn the right way round.
 
 Set `labelFont` to use a font of your own instead of `labelTextStyle`. The chart uses it as it is and doesn't

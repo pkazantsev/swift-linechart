@@ -270,4 +270,24 @@ struct DynamicTypeTests {
         #expect(columns[0] < columns[1] && columns[1] < columns[2])
         #expect(columns.allSatisfy { $0 >= 0 && $0 <= 343 })
     }
+
+    /// The scales draw the data in the plot less three inner margins, so a plot that is just bigger than that
+    /// still has no room for the data: the line was flat, or the columns ran backwards.
+    @Test("A chart whose plot is just above the scales' range still plots its data the right way round")
+    func plotJustAboveTheInnerMargins() throws {
+        let tall = ChartHarness(lines: [[0, 100, 50]], width: 343, height: 80, contentSize: .accessibilityLarge)
+        tall.draw()
+        let heights = tall.polyline(of: tall.lineLayer(0)).map(\.y)
+        try #require(heights.count == 3)
+        // Before the fix all three points were drawn at the same height.
+        #expect(heights[1] < heights[2] && heights[2] < heights[0])
+
+        let narrow = ChartHarness(lines: [[0, 100, 50]], xLabels: ["12/28", "12/29", "12/30"], width: 88, height: 240, contentSize: .accessibilityLarge)
+        narrow.chart.x.axis.inset = 15
+        narrow.chart.y.axis.inset = 15
+        narrow.draw()
+        let columns = narrow.polyline(of: narrow.lineLayer(0)).map(\.x)
+        try #require(columns.count == 3)
+        #expect(columns[0] < columns[1] && columns[1] < columns[2])
+    }
 }

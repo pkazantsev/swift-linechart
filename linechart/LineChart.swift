@@ -211,9 +211,11 @@ open class LineChart: UIView {
         var rightInset = max(x.axis.inset, xLabelRoom)
 
         // A chart too small for its labels keeps the axis insets, as it did before the labels followed the text size:
-        // they may overlap, but the plot isn't squeezed to nothing or to a negative size, which would draw the data
-        // backwards. That is when the room for the labels leaves less than half of the plot the axis insets give.
-        if bounds.height - topInset - bottomInset < (bounds.height - 2 * y.axis.inset) / 2 {
+        // they may overlap, but the data isn't squeezed to nothing or to a negative size, which would draw it
+        // backwards. That is when the room for the labels leaves less than half of the room the axis insets give. The
+        // data gets the plot less three inner margins (the range of the scales), so that is what is compared.
+        if bounds.height - topInset - bottomInset - 3 * chartInnerMargin
+            < (bounds.height - 2 * y.axis.inset - 3 * chartInnerMargin) / 2 {
             xLabelDrop = 0
             topInset = y.axis.inset
             bottomInset = y.axis.inset
@@ -226,7 +228,8 @@ open class LineChart: UIView {
         var maxYLabelSize = calculateMaxYLabelSize()
         maxYLabelSize.width = max(maxYLabelSize.width, x.axis.inset)
         var leftChartMargin = max(maxYLabelSize.width + 8, xLabelRoom)
-        if bounds.width - leftChartMargin - rightInset < (bounds.width - maxYLabelSize.width - 8 - x.axis.inset) / 2 {
+        if bounds.width - leftChartMargin - rightInset - 3 * chartInnerMargin
+            < (bounds.width - maxYLabelSize.width - 8 - x.axis.inset - 3 * chartInnerMargin) / 2 {
             leftChartMargin = maxYLabelSize.width + 8
             rightInset = x.axis.inset
         }
