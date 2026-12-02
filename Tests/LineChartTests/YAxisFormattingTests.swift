@@ -2,6 +2,8 @@ import Testing
 import UIKit
 @testable import LineChart
 
+/// The tests of a range compare its whole list of Y labels, bottom to top, so a label left out, repeated or written
+/// another way fails them; the first three check how one value, the top one, is written.
 @MainActor
 @Suite("Y axis values")
 struct YAxisFormattingTests {
@@ -11,6 +13,25 @@ struct YAxisFormattingTests {
         harness.draw()
         try requireVisible(harness.yLabels, atLeast: 2)
         return try #require(harness.yTexts.last)
+    }
+
+    /// The Y labels of a chart of one line from `lowest` to `largest`, bottom to top. `tickCount` asks for more ticks; give
+    /// it a tall `height` so none are thinned out.
+    private func yLabels(
+        from lowest: CGFloat = 0,
+        to largest: CGFloat,
+        shortened: Bool = false,
+        tickCount: CGFloat? = nil,
+        height: CGFloat = 240
+    ) throws -> [String] {
+        let harness = ChartHarness(lines: [[lowest, largest]], height: height)
+        harness.chart.shortenBigNumsOnYAxis = shortened
+        if let tickCount {
+            harness.chart.y.grid.count = tickCount
+        }
+        harness.draw()
+        try requireVisible(harness.yLabels, atLeast: 2)
+        return harness.yTexts
     }
 
     @Test("Values are written in full unless shortening is on", arguments: [1_000, 20_000])
@@ -43,42 +64,23 @@ struct YAxisFormattingTests {
     /// Up to 5 000, 5 000 000 and so on the ticks are half a unit (a thousand, a million...) apart. The layout change keeps
     /// the default text size as it is, so all eleven are there.
     @Test(
-        "A fraction of a thousand or million is shortened to its first decimal",
-        arguments: [
-            (5_000, 3, "1K5"),
-            (5_000, 5, "2K5"),
-            (5_000_000, 5, "2M5"),
-            (5_000_000_000, 5, "2B5"),
-            (5_000_000_000_000, 3, "1T5")
-        ]
+        "Halves of a thousand, million, billion and trillion are written with their first decimal",
+        arguments: [(5e3, "", "K"), (5e6, "K", "M"), (5e9, "M", "B"), (5e12, "B", "T")]
     )
-    func shortenedFractions(largest: Int, tick: Int, expected: String) throws {
-        let harness = ChartHarness(lines: [[0, CGFloat(largest)]])
-        harness.chart.shortenBigNumsOnYAxis = true
-
-        harness.draw()
-        try #require(harness.yLabels.count == 11)
-        #expect(harness.yTexts.dropFirst(tick).first == expected)
+    func shortenedFractions(largest: Double, below: String, suffix: String) throws {
+        let halves = (2...10).map { "\($0 / 2)\(suffix)" + ($0 % 2 == 1 ? "5" : "") }
+        #expect(try yLabels(to: CGFloat(largest), shortened: true) == ["0", "500" + below] + halves)
     }
 
     @Test("Ticks of 200 are written as 1K2, 1K4 and so on")
     func tenths() throws {
-        let harness = ChartHarness(lines: [[0, 2_000]])
-        harness.chart.shortenBigNumsOnYAxis = true
-        harness.draw()
-        #expect(harness.yTexts.contains("1K2"))
-        #expect(harness.yTexts.contains("1K8"))
+        #expect(try yLabels(to: 2_000, shortened: true) == ["0", "200", "400", "600", "800", "1K", "1K2", "1K4", "1K6", "1K8", "2K"])
     }
 
     @Test("A range under one is written with the decimals its tick step needs")
     func smallRangesHaveDecimals() throws {
-        let harness = ChartHarness(lines: [[0, 1]])
-        harness.draw()
-        try requireVisible(harness.yLabels, atLeast: 2)
         // Whole numbers would make the ticks read 0 0 0 0 0 1 1 1 1 1 1.
-        #expect(harness.yTexts.allSatisfy { $0.count == 3 })
-        #expect(harness.yTexts.first == "0.0")
-        #expect(harness.yTexts.last == "1.0")
+        #expect(try yLabels(to: 1) == ["0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0"])
     }
 
     @Test(
@@ -92,138 +94,103 @@ struct YAxisFormattingTests {
         try requireVisible(harness.yLabels, atLeast: 2)
         // One label per height: a repeated text isn't a label drawn twice.
         try #require(Set(harness.yLabels.map(\.frame.minY)).count == harness.yLabels.count)
-        #expect(Set(harness.yTexts).count == harness.yTexts.count)
-        // A tick every `step`, from 0 to the top of the axis (the chart's domain reaches at least 1), each written with the decimals its step needs. A label
-        // left out would leave the others distinct, so the whole list is compared.
+        // A tick every `step`, from 0 to the top of the axis (the chart's domain reaches at least 1), each written with the
+        // decimals its step needs.
         let ticks = (0...Int((top / step).rounded())).map { String(format: "%.\(digits)f", Double($0) * step) }
-        #expect(harness.yTexts.sorted { (Double($0) ?? 0) < (Double($1) ?? 0) } == ticks, "\(harness.yTexts)")
+        #expect(harness.yTexts == ticks)
         // Labels that differ must also say where they are, which leaving out repeats would not.
         try harness.requireLines(toPlot: [[0, CGFloat(largest)]])
     }
 
-    @Test("A tick at zero is never written as minus zero", arguments: [(-0.05, 0.05), (-0.05, 0.0), (-0.3, 0.3)])
-    func zeroHasNoSign(lowest: Double, highest: Double) throws {
-        let harness = ChartHarness(lines: [[CGFloat(lowest), CGFloat(highest)]])
-        harness.draw()
-        try requireVisible(harness.yLabels, atLeast: 2)
-        // "-0.5" is a value; "-0.0" and "-0.00" are zero with a sign.
-        #expect(harness.yTexts.allSatisfy { text in !text.hasPrefix("-") || text.contains { "123456789".contains($0) } })
-        // The zero tick is still there, written without a sign: a label left out would pass the check above.
-        #expect(harness.yTexts.contains { Double($0) == 0 && !$0.hasPrefix("-") }, "\(harness.yTexts)")
+    /// The domain reaches at least 1, so these ranges have ticks 0.1 apart; the one at zero comes out as minus zero when
+    /// the range starts below it.
+    @Test(
+        "A tick at zero is never written as minus zero",
+        arguments: [
+            (-0.05, 0.05, ["0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0"]),
+            (-0.05, 0.0, ["0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0"]),
+            // -0.3 / 0.1 is a hair above -3 in floating point, so the lowest tick is -0.2.
+            (-0.3, 0.3, ["-0.2", "-0.1", "0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0"])
+        ]
+    )
+    func zeroHasNoSign(lowest: Double, highest: Double, expected: [String]) throws {
+        #expect(try yLabels(from: CGFloat(lowest), to: CGFloat(highest), height: 1_200) == expected)
     }
 
     @Test("Ticks closer than a tenth of K are written in full, so no two labels read the same")
     func fineTicksAreNotShortened() throws {
         // 30 ticks asked for in a tall chart, so none are thinned out and the step is 50.
-        let harness = ChartHarness(lines: [[0, 1_500]], height: 1_200)
-        harness.chart.shortenBigNumsOnYAxis = true
-        harness.chart.y.grid.count = 30
-        harness.draw()
-        try requireVisible(harness.yLabels, atLeast: 20)
-        #expect(Set(harness.yTexts).count == harness.yTexts.count, "\(harness.yTexts)")
-        #expect(harness.yTexts.contains("1050"), "\(harness.yTexts)")
+        let labels = try yLabels(to: 1_500, shortened: true, tickCount: 30, height: 1_200)
+        #expect(labels == (0...30).map { String($0 * 50) })
     }
 
     @Test(
         "Ticks too fine for a suffix use the next smaller one: 50,000 apart is 1050K, not 1M1 twice",
-        arguments: [(1_500_000.0, "1050K", "1100K"), (1.5e9, "1050M", "1100M"), (1.5e12, "1050B", "1100B")]
+        arguments: [(1_500_000.0, "K"), (1.5e9, "M"), (1.5e12, "B")]
     )
-    func fineTicksUseTheNextSmallerSuffix(largest: Double, first: String, second: String) throws {
-        let harness = ChartHarness(lines: [[0, CGFloat(largest)]], height: 1_200)
-        harness.chart.shortenBigNumsOnYAxis = true
-        harness.chart.y.grid.count = 30
-        harness.draw()
-        try requireVisible(harness.yLabels, atLeast: 20)
-        #expect(Set(harness.yTexts).count == harness.yTexts.count, "\(harness.yTexts)")
-        #expect(harness.yTexts.contains(first) && harness.yTexts.contains(second), "\(harness.yTexts)")
+    func fineTicksUseTheNextSmallerSuffix(largest: Double, suffix: String) throws {
+        let labels = try yLabels(to: CGFloat(largest), shortened: true, tickCount: 30, height: 1_200)
+        #expect(labels == ["0"] + (1...30).map { "\($0 * 50)\(suffix)" })
     }
 
     @Test("Ticks 0.05 apart are written with two decimals")
     func hundredths() throws {
         // 20 ticks asked for in a tall chart, so none are thinned out and the step is 0.05.
-        let harness = ChartHarness(lines: [[0, 1]], height: 1_200)
-        harness.chart.y.grid.count = 20
-        harness.draw()
-        try requireVisible(harness.yLabels, atLeast: 15)
-        #expect(harness.yTexts.contains("0.05"), "\(harness.yTexts)")
-        #expect(Set(harness.yTexts).count == harness.yTexts.count, "\(harness.yTexts)")
+        let labels = try yLabels(to: 1, tickCount: 20, height: 1_200)
+        #expect(labels == (0...20).map { "\($0 / 20)." + String(format: "%02d", $0 % 20 * 5) })
     }
 
     @Test("Whole numbers beyond what a Float holds are exact")
     func bigWholeNumbersAreExact() throws {
         // A Float keeps 24 bits: 30,000,000,000 became 30000001024 when the value went through one.
-        let harness = ChartHarness(lines: [[0, 100_000_000_000]])
-        harness.draw()
-        try requireVisible(harness.yLabels, atLeast: 5)
-        #expect(harness.yTexts.contains("30000000000"), "\(harness.yTexts)")
-        #expect(harness.yTexts.allSatisfy { $0 == "0" || (["1", "2", "3", "4", "5", "6", "7", "8", "9"].contains($0.first) && $0.dropFirst().allSatisfy { $0 == "0" }) }, "\(harness.yTexts)")
+        #expect(try yLabels(to: 100_000_000_000) == ["0"] + (1...10).map { "\($0)" + String(repeating: "0", count: 10) })
     }
 
-    @Test("T goes on past a thousand of them: 1100T, 1200T, not a mix of 900T and 1000000000000000")
-    func trillionsGoOn() throws {
-        for largest in [1e15, 1.2e15, 1.2e18] {
-            let harness = ChartHarness(lines: [[0, CGFloat(largest)]])
-            harness.chart.shortenBigNumsOnYAxis = true
-            harness.draw()
-            try requireVisible(harness.yLabels, atLeast: 5)
-            #expect(harness.yTexts.allSatisfy { $0 == "0" || $0.hasSuffix("T") }, "\(largest): \(harness.yTexts)")
-        }
-        let harness = ChartHarness(lines: [[0, 1.2e15]])
-        harness.chart.shortenBigNumsOnYAxis = true
-        harness.draw()
-        #expect(harness.yTexts.contains("1100T") && harness.yTexts.contains("1200T"), "\(harness.yTexts)")
+    @Test(
+        "T goes on past a thousand of them: 1100T, 1200T, not a mix of 900T and 1000000000000000",
+        arguments: [(1e15, 10, 100), (1.2e15, 12, 100), (1.2e18, 12, 100_000)]
+    )
+    func trillionsGoOn(largest: Double, ticks: Int, tStep: Int) throws {
+        // Tall enough that none of the thirteen ticks of 1.2e15 and 1.2e18 are thinned out.
+        #expect(try yLabels(to: CGFloat(largest), shortened: true, height: 600) == ["0"] + (1...ticks).map { "\($0 * tStep)T" })
     }
 
     @Test("T stops at 10^26: of the ticks of 0 to 1e26 the nine below are shortened and the tick at 1e26 is written in full")
     func trillionsStopAtTheCutoff() throws {
-        let harness = ChartHarness(lines: [[0, 1e26]])
-        harness.chart.shortenBigNumsOnYAxis = true
-        harness.draw()
         // Ticks 1e25 apart: k x 10^13 T for k = 1...9, then 1e26 in full.
-        let expected = ["0"] + (1...9).map { "\($0)" + String(repeating: "0", count: 13) + "T" }
-            + ["1" + String(repeating: "0", count: 26)]
-        #expect(harness.yTexts.sorted { $0.count != $1.count ? $0.count < $1.count : $0 < $1 } == expected.sorted { $0.count != $1.count ? $0.count < $1.count : $0 < $1 }, "\(harness.yTexts)")
+        let expected = ["0"] + (1...9).map { "\($0)" + String(repeating: "0", count: 13) + "T" } + ["1" + String(repeating: "0", count: 26)]
+        #expect(try yLabels(to: 1e26, shortened: true) == expected)
     }
 
     @Test("Shortened huge values stay exact: each tick of 0 to 1e24 reads as its own multiple of 100,000,000,000T")
     func shortenedHugeValues() throws {
-        let harness = ChartHarness(lines: [[0, 1e24]])
-        harness.chart.shortenBigNumsOnYAxis = true
-        harness.draw()
-        try requireVisible(harness.yLabels, atLeast: 5)
-        let tenthsOfT = harness.yTexts.compactMap { $0 == "0" ? 0 : Int($0.dropLast()) }
-        try #require(tenthsOfT.count == harness.yTexts.count)
-        // The ticks carry a float error in the last digits (3 x 10^23 comes out a hair low); T hides it.
-        #expect(tenthsOfT.sorted() == (0..<tenthsOfT.count).map { $0 * 100_000_000_000 }, "\(harness.yTexts)")
+        // The ticks carry a float error in the last digits (3 x 10^23 comes out a hair low); the tenths of T hide it.
+        #expect(try yLabels(to: 1e24, shortened: true) == ["0"] + (1...10).map { "\($0 * 100_000_000_000)T" })
     }
 
-    @Test("A value too large for an Int is written in full, without a crash or digits that aren't there")
-    func hugeValues() throws {
-        // With the shortening off, and with it on above 10^26, where the tenths of T stop being exact.
-        for (largest, shortened) in [(1e24, false), (1e30, true)] {
-            try checkHugeValues(largest: largest, shortened: shortened)
-        }
-    }
-
-    private func checkHugeValues(largest: Double, shortened: Bool) throws {
-        let harness = ChartHarness(lines: [[0, CGFloat(largest)]])
-        harness.chart.shortenBigNumsOnYAxis = shortened
-        harness.draw()
-        try requireVisible(harness.yLabels, atLeast: 2)
-        // Values too large for an Int are written in full, whole numbers, from the shortest digits that give the value back (a
-        // Double holds 17 at most), then zeros: not the digits of the nearest binary number (10^23 as
-        // 99999999999999991611392). The ticks carry the error of working them out (3 x 10^23 comes out a hair low).
-        #expect(harness.yTexts.allSatisfy { label in label.allSatisfy(\.isNumber) && label.reversed().drop { $0 == "0" }.count <= 17 }, "\(harness.yTexts)")
-        // The ticks are a tenth of the largest value apart.
-        let step = largest / 10
-        let oneStep = "1" + String(repeating: "0", count: Int(log10(step).rounded()))
-        #expect(harness.yTexts.contains(oneStep), "\(harness.yTexts)")
-        // Each label is its own tick, not one text repeated: the k-th is k steps, give or take the error of the ticks.
-        let values = harness.yTexts.compactMap(Double.init).sorted()
-        try #require(values.count == harness.yTexts.count && values.count >= 5)
-        for (index, value) in values.enumerated() {
-            #expect(abs(value - Double(index) * step) <= step / 1e7, "\(harness.yTexts)")
-        }
-        #expect((harness.yTexts.last?.count ?? 0) > 15, "\(harness.yTexts)")
+    /// Values too large for an Int are written in full, whole numbers, from the shortest digits that give the value back (a
+    /// Double holds 17 at most), then zeros: not the digits of the nearest binary number (10^23 as 99999999999999991611392).
+    /// The ticks are worked out as k steps and carry that error: 3 x 10^23 comes out a hair low, and the labels show it.
+    @Test(
+        "A value too large for an Int is written in full, without a crash or digits that aren't there",
+        arguments: [
+            // With the shortening off.
+            (1e24, false, [
+                "0", "100000000000000000000000", "200000000000000000000000", "299999999999999970000000",
+                "400000000000000000000000", "500000000000000000000000", "599999999999999950000000",
+                "699999999999999900000000", "800000000000000000000000", "900000000000000000000000",
+                "1000000000000000000000000"
+            ]),
+            // With it on, above 10^26, where the tenths of T stop being exact.
+            (1e30, true, [
+                "0", "100000000000000000000000000000", "200000000000000000000000000000", "300000000000000000000000000000",
+                "400000000000000000000000000000", "499999999999999940000000000000", "600000000000000000000000000000",
+                "700000000000000000000000000000", "800000000000000000000000000000", "899999999999999900000000000000",
+                "999999999999999900000000000000"
+            ])
+        ]
+    )
+    func hugeValues(largest: Double, shortened: Bool, expected: [String]) throws {
+        #expect(try yLabels(to: CGFloat(largest), shortened: shortened) == expected)
     }
 }
