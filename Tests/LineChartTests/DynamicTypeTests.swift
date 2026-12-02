@@ -156,7 +156,7 @@ struct DynamicTypeTests {
             let all = harness.xLabels + harness.yLabels
 
             #expect(all.allSatisfy { $0.frame.minX >= 0 && $0.frame.maxX <= bounds.maxX })
-            #expect(harness.xLabels.allSatisfy { $0.frame.minY >= 0 && $0.frame.maxY <= bounds.maxY })
+            #expect(all.allSatisfy { $0.frame.minY >= 0 && $0.frame.maxY <= bounds.maxY })
             // The dates drawn are the first and every k-th after it, to within one step of the last: leaving the
             // last one out where it fits would otherwise go unnoticed.
             let columns = try harness.xLabels.map { label in
