@@ -71,8 +71,8 @@ struct SnapshotTests {
         harness.chart.y.labels.textColor = .label
     }
 
-    /// Compared exactly: a grid line or an axis is under one per cent of the pixels, which a looser comparison
-    /// would let go.
+    /// Every pixel must match (after the library converts both images to 8-bit sRGB): a grid line or an axis is
+    /// under one per cent of the pixels, which a looser comparison would let go.
     private func assertImage(
         of harness: ChartHarness,
         named name: String,
@@ -104,8 +104,8 @@ struct SnapshotTests {
 
     private let dates = ["12/28", "12/29", "12/30", "12/31", "01/01", "01/02", "01/03"]
 
-    /// Items report: one line per item, dots, big numbers shortened, dates under the columns, a white plot, as
-    /// `ItemsReportChartView` sets the chart up.
+    /// Items report: one line per item, dots, dates under the columns, shortening of big numbers on (the values stay
+    /// under 1,000), a white plot, as `ItemsReportChartView` sets the chart up.
     @Test("The Items report chart, at the report widths and three text sizes, light and dark", arguments: ReportCase.all)
     func itemsReport(_ report: ReportCase) {
         let harness = ChartHarness(
