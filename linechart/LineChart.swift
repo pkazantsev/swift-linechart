@@ -138,6 +138,8 @@ open class LineChart: UIView {
     private var lineLayerStore: [CAShapeLayer] = []
 
     private var chartMargins: UIEdgeInsets = UIEdgeInsets()
+    /// How far below the axis the X labels start, so they clear the lowest Y label (set by `draw`).
+    private var xLabelDrop: CGFloat = 0
 
     private var removeAll: Bool = false
     
@@ -198,7 +200,7 @@ open class LineChart: UIView {
         let lineHeight = ceil(resolvedLabelFont.lineHeight)
         // The label of the lowest value is centred on its tick, which is the inner margin above the axis,
         // so it hangs below the axis by half its height less that. The X labels start below it.
-        let xLabelDrop = max(0, ceil(lineHeight / 2) - chartInnerMargin)
+        xLabelDrop = max(0, ceil(lineHeight / 2) - chartInnerMargin)
         let topInset = max(y.axis.inset, ceil(lineHeight / 2) - chartInnerMargin)
         let bottomInset = max(y.axis.inset, lineHeight + xLabelDrop + 4)
         // The last X label is centred on the last column, so half of it hangs to the right of the plot. A few
@@ -657,9 +659,7 @@ open class LineChart: UIView {
     private func drawXLabels() {
         guard let xAxisData = dataStore.first else { return }
         let font = resolvedLabelFont
-        // Below the lowest Y label, which hangs below the axis at large text sizes.
-        let drop = max(0, ceil(ceil(font.lineHeight) / 2) - chartInnerMargin)
-        let y = bounds.height - chartMargins.bottom + drop
+        let y = bounds.height - chartMargins.bottom + xLabelDrop
 
         let printCustomLabel = (x.labels.values.count > 0)
 
@@ -678,7 +678,7 @@ open class LineChart: UIView {
                 // Labels should not overlay or touch, so when they don't all fit every second one, or third, is drawn
                 continue
             }
-            label.frame = CGRect(x: xValue, y: y, width: labelWidth, height: chartMargins.bottom - drop)
+            label.frame = CGRect(x: xValue, y: y, width: labelWidth, height: chartMargins.bottom - xLabelDrop)
 
             prevLabelMaxX = label.frame.maxX
             addSubview(label)
