@@ -25,10 +25,14 @@ struct YAxisFormattingTests {
         to largest: CGFloat,
         shortened: Bool = false,
         tickCount: CGFloat? = nil,
-        height: CGFloat = 240
+        height: CGFloat = 240,
+        locale: Locale? = nil
     ) throws -> [String] {
         let harness = ChartHarness(lines: [[lowest, largest]], height: height)
         harness.chart.shortenBigNumsOnYAxis = shortened
+        if let locale {
+            harness.chart.locale = locale
+        }
         if let tickCount {
             harness.chart.y.grid.count = tickCount
         }
@@ -85,6 +89,13 @@ struct YAxisFormattingTests {
     func smallRangesHaveDecimals(shortened: Bool) throws {
         // Whole numbers would make the ticks read 0 0 0 0 0 1 1 1 1 1 1.
         #expect(try yLabels(to: 1, shortened: shortened) == ["0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0"])
+    }
+
+    /// The other tests run in US English; the app is also used where the decimal separator is a comma.
+    @Test("Decimals use the separator of the chart's locale", arguments: ["ru_RU", "fr_FR"])
+    func decimalSeparator(identifier: String) throws {
+        let labels = try yLabels(to: 1, shortened: true, locale: Locale(identifier: identifier))
+        #expect(labels == ["0,0", "0,1", "0,2", "0,3", "0,4", "0,5", "0,6", "0,7", "0,8", "0,9", "1,0"])
     }
 
     @Test(

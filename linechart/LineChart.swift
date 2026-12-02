@@ -103,7 +103,9 @@ open class LineChart: UIView {
     }
     /// Replace big numbers with -k and -m prefixed on Y axis
     public var shortenBigNumsOnYAxis: Bool = false
-    
+    /// The locale Y values with decimals are written in, for its decimal separator (`0.5`, `0,5`): the device's.
+    var locale: Locale = .autoupdatingCurrent
+
     public var x: Coordinate = Coordinate()
     public var y: Coordinate = Coordinate()
 
@@ -776,6 +778,7 @@ open class LineChart: UIView {
         // A value that rounds to zero is written as 0, not as -0.0 (the first tick can be minus zero).
         let written = round(value * pow(10, CGFloat(digits))) == 0 ? 0 : value
         let formatter = NumberFormatter()
+        formatter.locale = locale
         formatter.numberStyle = .decimal
         formatter.usesGroupingSeparator = false
         formatter.minimumFractionDigits = digits
