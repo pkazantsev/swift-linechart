@@ -43,8 +43,10 @@ The pattern the suite uses, so that a fix is recognised and a different change i
 Copy `Package.swift`, `linechart` and `Tests` to a scratch folder, make the change in the copy, and run
 
 ```bash
-xcodebuild -workspace . -scheme LineChart -destination 'platform=iOS Simulator,name=iPad mini (A17 Pro),OS=26.5' -skip-testing:LineChartTests/SnapshotTests test
+xcodebuild -workspace . -scheme LineChart -destination 'platform=iOS Simulator,name=iPad mini (A17 Pro),OS=26.5' -testLanguage en -testRegion US -skip-testing:LineChartTests/SnapshotTests test
 ```
+
+The tests expect US English: Y labels use the locale's decimal separator (`0.5`, not `0,5`), so the command pins it.
 
 for each change on its own, without the snapshot tests (a fix that changes what the chart draws fails them on purpose; see below). In the output, a correct fix shows only `Known issue was not recorded` lines, for the tests of the defect it fixes. A wrong fix shows a failure of another kind (`Expectation failed`, a `#require`), or has to be rejected by a new check. The scripts that drove the runs (a list of fixes, wrong fixes and breakages, applied by text replacement, on three simulators) were throwaway and are not kept here: they match the source's text and break with every edit of it.
 

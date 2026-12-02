@@ -760,9 +760,10 @@ open class LineChart: UIView {
             let (unit, suffix): (CGFloat, String) = value >= 1_000_000 ? (1_000_000, "M") : (1_000, "K")
             if y.ticks.2 >= unit / 10 {
                 // Ticks are multiples of their step, so they are whole tenths of the unit.
-                let tenths = Int(round(value / unit * 10))
-                let decimal = tenths % 10 != 0 ? String(tenths % 10) : ""
-                return "\(tenths / 10)\(suffix)\(decimal)"
+                // In floating point: a value this large in millions can pass what an Int holds.
+                let tenths = round(value / unit * 10)
+                let decimal = tenths.truncatingRemainder(dividingBy: 10) != 0 ? String(Int(tenths.truncatingRemainder(dividingBy: 10))) : ""
+                return "\(String(format: "%.0f", Double(floor(tenths / 10))))\(suffix)\(decimal)"
             }
         }
         let digits = yFractionDigits

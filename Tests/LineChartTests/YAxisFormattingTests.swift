@@ -112,4 +112,24 @@ struct YAxisFormattingTests {
         #expect(Set(harness.yTexts).count == harness.yTexts.count, "\(harness.yTexts)")
         #expect(harness.yTexts.contains("1050"), "\(harness.yTexts)")
     }
+
+    @Test("Ticks 0.05 apart are written with two decimals")
+    func hundredths() throws {
+        // 20 ticks asked for in a tall chart, so none are thinned out and the step is 0.05.
+        let harness = ChartHarness(lines: [[0, 1]], height: 1_200)
+        harness.chart.y.grid.count = 20
+        harness.draw()
+        try requireVisible(harness.yLabels, atLeast: 15)
+        #expect(harness.yTexts.contains("0.05"), "\(harness.yTexts)")
+        #expect(Set(harness.yTexts).count == harness.yTexts.count, "\(harness.yTexts)")
+    }
+
+    @Test("A value too large for an Int is shortened, not a crash")
+    func hugeValues() throws {
+        let harness = ChartHarness(lines: [[0, 1e24]])
+        harness.chart.shortenBigNumsOnYAxis = true
+        harness.draw()
+        try requireVisible(harness.yLabels, atLeast: 2)
+        #expect(harness.yTexts.last?.contains("M") == true)
+    }
 }
