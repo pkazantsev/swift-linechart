@@ -11,10 +11,16 @@ struct DynamicTypeTests {
     private let dates = ["12/28", "12/29", "12/30", "12/31", "01/01", "01/02", "01/03"]
 
     /// A week of data, drawn after checking that the chart and every label really are at `size`.
-    private func drawn(size: UIContentSizeCategory, width: CGFloat, height: CGFloat = 240) throws -> ChartHarness {
+    private func drawn(
+        size: UIContentSizeCategory,
+        width: CGFloat,
+        height: CGFloat = 240,
+        lines: [[CGFloat]]? = nil,
+        dates: [String]? = nil
+    ) throws -> ChartHarness {
         let harness = ChartHarness(
-            lines: [week],
-            xLabels: dates,
+            lines: lines ?? [week],
+            xLabels: dates ?? self.dates,
             width: width,
             height: height,
             contentSize: size
@@ -131,6 +137,30 @@ struct DynamicTypeTests {
 
         #expect(all.allSatisfy { $0.frame.minX >= 0 && $0.frame.minY >= 0 && $0.frame.maxY <= bounds.maxY })
         #expect(all.allSatisfy { $0.frame.maxX <= bounds.maxX })
+    }
+
+    /// The margins come from the labels, so a chart whose Y labels are narrow, or whose dates are long, still has room
+    /// for the first and the last date.
+    @Test("No label leaves the chart, whatever the values and the dates", arguments: sizes, widths)
+    func labelsStayInsideForOtherData(size: UIContentSizeCategory, width: CGFloat) throws {
+        let longDates = ["December 28", "December 29", "December 30", "December 31", "January 1", "January 2", "January 3"]
+        let cases: [(lines: [[CGFloat]], dates: [String])] = [
+            ([[0, 1, 2, 3, 4, 5, 6]], dates),
+            ([week], longDates)
+        ]
+        for (lines, dates) in cases {
+            let harness = try drawn(size: size, width: width, lines: lines, dates: dates)
+            try requireVisible(harness.xLabels, atLeast: 1)
+            try requireVisible(harness.yLabels, atLeast: 2)
+            let bounds = harness.chart.bounds
+            let all = harness.xLabels + harness.yLabels
+
+            #expect(all.allSatisfy { $0.frame.minX >= 0 && $0.frame.maxX <= bounds.maxX })
+            #expect(harness.xLabels.allSatisfy { $0.frame.minY >= 0 && $0.frame.maxY <= bounds.maxY })
+            // The margin can be wider than the Y labels, which stay by the axis, 4 points from it.
+            let axis = try harness.x(ofColumn: 0) - harness.chart.chartInnerMargin
+            #expect(harness.yLabels.allSatisfy { axis - $0.frame.maxX >= 3 && axis - $0.frame.maxX <= 5 })
+        }
     }
 
     @Test("A text size change while the chart is on screen redraws it for that size")

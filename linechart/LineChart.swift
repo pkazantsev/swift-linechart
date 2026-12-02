@@ -203,17 +203,18 @@ open class LineChart: UIView {
         xLabelDrop = max(0, ceil(lineHeight / 2) - chartInnerMargin)
         let topInset = max(y.axis.inset, ceil(lineHeight / 2) - chartInnerMargin)
         let bottomInset = max(y.axis.inset, lineHeight + xLabelDrop + 4)
-        // The last X label is centred on the last column, so half of it hangs to the right of the plot. A few
-        // points more keep its text off the edge.
+        // The first and the last X label are centred on their columns, so half of each hangs out of the plot, to the
+        // left and to the right. A few points more keep their text off the edge.
         let xLabelOverhang = x.labels.visible ? ceil(calculateMaxXLabelWidth() / 2) : 0
-        let rightInset = max(x.axis.inset, xLabelOverhang > 0 ? xLabelOverhang + 4 - chartInnerMargin : 0)
+        let xLabelRoom = xLabelOverhang > 0 ? xLabelOverhang + 4 - chartInnerMargin : 0
+        let rightInset = max(x.axis.inset, xLabelRoom)
 
         drawingHeight = bounds.height - topInset - bottomInset
         fitYTicksToLabelHeight()
 
         var maxYLabelSize = calculateMaxYLabelSize()
         maxYLabelSize.width = max(maxYLabelSize.width, x.axis.inset)
-        let leftChartMargin = maxYLabelSize.width + 8
+        let leftChartMargin = max(maxYLabelSize.width + 8, xLabelRoom)
 
         chartMargins = UIEdgeInsets(top: topInset, left: leftChartMargin, bottom: bottomInset, right: rightInset)
 
@@ -733,7 +734,8 @@ open class LineChart: UIView {
         let (start, stop, step) = y.ticks
         for i in stride(from: start, through: stop, by: step) {
             let yValue = bounds.height - y.scale(i) - chartMargins.bottom - chartInnerMargin - labelSize.height / 2
-            let xValue = (chartMargins.left - labelSize.width) / 2
+            // Against the axis, 4 points from it.
+            let xValue = chartMargins.left - 4 - labelSize.width
             let label = UILabel(frame: CGRect(x: xValue, y: yValue, width: labelSize.width, height: labelSize.height))
             label.font = resolvedLabelFont
             label.textAlignment = .right
