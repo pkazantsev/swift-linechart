@@ -74,7 +74,8 @@ values as fit above one another (`y.grid.count` is the most it asks for), and wh
 labels get. The dates start below the lowest Y label, which can hang below the bottom of the plot by at most half its height less
 `chartInnerMargin` (the chart keeps room for that), so with an inner margin of 0 the bottom margin is larger than it used to be.
 A chart too small for its labels (the room they need would leave less than half of the room for the data that the axis insets give) keeps the axis
-insets instead: the labels may overlap or leave the chart, but the data is still drawn the right way round.
+insets instead: the labels may overlap or leave the chart, but the data is still drawn the right way round, unless the axis insets and the Y labels
+leave no room for it.
 
 Set `labelFont` to use a font of your own instead of `labelTextStyle`. The chart uses it as it is and doesn't
 scale it, so set it again when the text size changes.
