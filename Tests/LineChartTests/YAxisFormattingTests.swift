@@ -102,8 +102,9 @@ struct YAxisFormattingTests {
         try harness.requireLines(toPlot: [[0, CGFloat(largest)]])
     }
 
-    /// The domain reaches at least 1, so these ranges have ticks 0.1 apart; the one at zero comes out as minus zero when
-    /// the range starts below it.
+    /// The domain reaches at least 1, so these ranges have ticks 0.1 apart. For a range starting just below zero the lowest
+    /// tick is minus zero (-0.05 / 0.1 rounds up to -0); -0.3 to 0.3 has negative ticks below a zero that comes out as a
+    /// plain 0.
     @Test(
         "A tick at zero is never written as minus zero",
         arguments: [
