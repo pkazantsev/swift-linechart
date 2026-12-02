@@ -124,12 +124,14 @@ struct YAxisFormattingTests {
         #expect(Set(harness.yTexts).count == harness.yTexts.count, "\(harness.yTexts)")
     }
 
-    @Test("A value too large for an Int is shortened, not a crash")
+    @Test("A value too large for an Int is written in full, without a crash or digits that aren't there")
     func hugeValues() throws {
         let harness = ChartHarness(lines: [[0, 1e24]])
         harness.chart.shortenBigNumsOnYAxis = true
         harness.draw()
         try requireVisible(harness.yLabels, atLeast: 2)
-        #expect(harness.yTexts.last?.contains("M") == true)
+        // From 10^15 up values are written in full, whole numbers.
+        #expect(harness.yTexts.allSatisfy { $0.allSatisfy(\.isNumber) }, "\(harness.yTexts)")
+        #expect((harness.yTexts.last?.count ?? 0) > 15, "\(harness.yTexts)")
     }
 }

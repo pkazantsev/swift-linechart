@@ -756,18 +756,18 @@ open class LineChart: UIView {
      * decimals as that step needs, so that neighbouring labels differ.
      */
     private func formatYValue(_ value: CGFloat) -> String {
-        if shortenBigNumsOnYAxis, value >= 1_000 {
+        // Below 10^15 the tenths of the unit are exact in floating point; above it they gain digits that aren't there.
+        if shortenBigNumsOnYAxis, value >= 1_000, value < 1e15 {
             let (unit, suffix): (CGFloat, String) = value >= 1_000_000 ? (1_000_000, "M") : (1_000, "K")
             if y.ticks.2 >= unit / 10 {
                 // Ticks are multiples of their step, so they are whole tenths of the unit.
-                // In floating point: a value this large in millions can pass what an Int holds.
-                let tenths = round(value / unit * 10)
-                let decimal = tenths.truncatingRemainder(dividingBy: 10) != 0 ? String(Int(tenths.truncatingRemainder(dividingBy: 10))) : ""
-                return "\(String(format: "%.0f", Double(floor(tenths / 10))))\(suffix)\(decimal)"
+                let tenths = Int(round(value / unit * 10))
+                let decimal = tenths % 10 != 0 ? String(tenths % 10) : ""
+                return "\(tenths / 10)\(suffix)\(decimal)"
             }
         }
         let digits = yFractionDigits
-        guard digits > 0 else { return String(Int(round(value))) }
+        guard digits > 0 else { return wholeNumber(value) }
         // A value that rounds to zero is written as 0, not as -0.0 (the first tick can be minus zero).
         let written = round(value * pow(10, CGFloat(digits))) == 0 ? 0 : value
         let formatter = NumberFormatter()
@@ -775,7 +775,16 @@ open class LineChart: UIView {
         formatter.usesGroupingSeparator = false
         formatter.minimumFractionDigits = digits
         formatter.maximumFractionDigits = digits
-        return formatter.string(from: NSNumber(value: Double(written))) ?? String(Int(round(value)))
+        return formatter.string(from: NSNumber(value: Double(written))) ?? wholeNumber(value)
+    }
+
+    /// The value rounded to a whole number. One too large for an `Int` is written from the `Double`.
+    private func wholeNumber(_ value: CGFloat) -> String {
+        let rounded = round(value)
+        if rounded.isFinite && abs(rounded) >= 9e18 {
+            return String(format: "%.0f", Double(rounded))
+        }
+        return String(Int(rounded))
     }
 
     /// How many decimals a tick step less than one needs to tell neighbouring ticks apart: 0.5 and 0.2 need
@@ -783,7 +792,8 @@ open class LineChart: UIView {
     private var yFractionDigits: Int {
         let step = y.ticks.2
         guard step.isFinite, step > 0, step < 1 else { return 0 }
-        return min(6, Int(ceil(-log10(Double(step)) - 1e-9)))
+        // 15 digits are all a Double has.
+        return min(15, Int(ceil(-log10(Double(step)) - 1e-9)))
     }
 
     /**
