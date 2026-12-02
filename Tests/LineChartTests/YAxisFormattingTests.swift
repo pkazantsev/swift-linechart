@@ -24,13 +24,16 @@ struct YAxisFormattingTests {
     }
 
     @Test(
-        "Whole thousands and millions are shortened without extra digits",
+        "Whole thousands, millions, billions and trillions are shortened without extra digits",
         arguments: [
             (1_000, "1K"),
             (2_000, "2K"),
             (5_000, "5K"),
             (20_000, "20K"),
-            (1_000_000, "1M")
+            (1_000_000, "1M"),
+            (1_000_000_000, "1B"),
+            (30_000_000_000, "30B"),
+            (1_000_000_000_000, "1T")
         ]
     )
     func shortenedValues(value: Int, expected: String) throws {
@@ -44,7 +47,9 @@ struct YAxisFormattingTests {
         arguments: [
             (5_000, 3, "1K5"),
             (5_000, 5, "2K5"),
-            (5_000_000, 5, "2M5")
+            (5_000_000, 5, "2M5"),
+            (5_000_000_000, 5, "2B5"),
+            (5_000_000_000_000, 3, "1T5")
         ]
     )
     func shortenedFractions(largest: Int, tick: Int, expected: String) throws {
@@ -119,15 +124,15 @@ struct YAxisFormattingTests {
         #expect(harness.yTexts.contains("1050"), "\(harness.yTexts)")
     }
 
-    @Test("The same for millions: ticks 50,000 apart are written in full, not as 1M1 twice")
-    func fineTicksOfMillionsAreNotShortened() throws {
+    @Test("Ticks too fine for a suffix use the next smaller one: 50,000 apart is 1050K, not 1M1 twice")
+    func fineTicksOfMillionsUseThousands() throws {
         let harness = ChartHarness(lines: [[0, 1_500_000]], height: 1_200)
         harness.chart.shortenBigNumsOnYAxis = true
         harness.chart.y.grid.count = 30
         harness.draw()
         try requireVisible(harness.yLabels, atLeast: 20)
         #expect(Set(harness.yTexts).count == harness.yTexts.count, "\(harness.yTexts)")
-        #expect(harness.yTexts.contains("1050000") && harness.yTexts.contains("1100000"), "\(harness.yTexts)")
+        #expect(harness.yTexts.contains("1050K") && harness.yTexts.contains("1100K"), "\(harness.yTexts)")
     }
 
     @Test("Ticks 0.05 apart are written with two decimals")
@@ -141,6 +146,16 @@ struct YAxisFormattingTests {
         #expect(Set(harness.yTexts).count == harness.yTexts.count, "\(harness.yTexts)")
     }
 
+    @Test("Whole numbers beyond what a Float holds are exact")
+    func bigWholeNumbersAreExact() throws {
+        // A Float keeps 24 bits: 30,000,000,000 became 30000001024 when the value went through one.
+        let harness = ChartHarness(lines: [[0, 100_000_000_000]])
+        harness.draw()
+        try requireVisible(harness.yLabels, atLeast: 5)
+        #expect(harness.yTexts.contains("30000000000"), "\(harness.yTexts)")
+        #expect(harness.yTexts.allSatisfy { $0 == "0" || (["1", "2", "3", "4", "5", "6", "7", "8", "9"].contains($0.first) && $0.dropFirst().allSatisfy { $0 == "0" }) }, "\(harness.yTexts)")
+    }
+
     @Test("A value too large for an Int is written in full, without a crash or digits that aren't there")
     func hugeValues() throws {
         let harness = ChartHarness(lines: [[0, 1e24]])
@@ -152,6 +167,12 @@ struct YAxisFormattingTests {
         // 99999999999999991611392). The ticks carry the error of working them out (3 x 10^23 comes out a hair low).
         #expect(harness.yTexts.allSatisfy { label in label.allSatisfy(\.isNumber) && label.reversed().drop { $0 == "0" }.count <= 17 }, "\(harness.yTexts)")
         #expect(harness.yTexts.contains("100000000000000000000000"), "\(harness.yTexts)")
+        // Each label is its own tick, not one text repeated: the k-th is k x 10^23, give or take the error of the ticks.
+        let values = harness.yTexts.compactMap(Double.init).sorted()
+        try #require(values.count == harness.yTexts.count && values.count >= 5)
+        for (index, value) in values.enumerated() {
+            #expect(abs(value - Double(index) * 1e23) <= 1e15 * 1e8, "\(harness.yTexts)")
+        }
         #expect((harness.yTexts.last?.count ?? 0) > 15, "\(harness.yTexts)")
     }
 }

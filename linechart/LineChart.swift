@@ -749,17 +749,19 @@ open class LineChart: UIView {
     }
 
     /**
-     * The text of a Y label. With `shortenBigNumsOnYAxis` a value from a thousand up is written with a suffix
-     * and at most one decimal, which follows the suffix as in `1K5`, as long as the ticks are at least a tenth
-     * of the suffix apart (100 or more for K): finer ones would repeat (`1K1`, `1K1`) and are written in full.
+     * The text of a Y label. With `shortenBigNumsOnYAxis` a value from a thousand up is written with the largest
+     * suffix it reaches (K, M, B, T) and at most one decimal, which follows the suffix as in `1K5`, as long as the
+     * ticks are at least a tenth of the suffix apart (100 or more for K): finer ones would repeat (`1K1`, `1K1`), so
+     * the next smaller suffix is used (`1050M` for ticks 50 million apart), and below K the value is written in full.
      * Otherwise a value is a whole number, unless the ticks are less than one apart, when it has as many
      * decimals as that step needs, so that neighbouring labels differ.
      */
     private func formatYValue(_ value: CGFloat) -> String {
         // Below 10^15 the tenths of the unit are exact in floating point; above it they gain digits that aren't there.
         if shortenBigNumsOnYAxis, value >= 1_000, value < 1e15 {
-            let (unit, suffix): (CGFloat, String) = value >= 1_000_000 ? (1_000_000, "M") : (1_000, "K")
-            if y.ticks.2 >= unit / 10 {
+            let units: [(CGFloat, String)] = [(1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")]
+            // The largest suffix the value reaches and the ticks are fine enough for; the next smaller one otherwise.
+            if let (unit, suffix) = units.first(where: { value >= $0.0 && y.ticks.2 >= $0.0 / 10 }) {
                 // Ticks are multiples of their step, so they are whole tenths of the unit.
                 let tenths = Int(round(value / unit * 10))
                 let decimal = tenths % 10 != 0 ? String(tenths % 10) : ""
