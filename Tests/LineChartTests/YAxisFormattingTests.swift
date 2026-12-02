@@ -2,6 +2,11 @@ import Testing
 import UIKit
 @testable import LineChart
 
+/// Each number followed by `count` zeros: `withZeros([1, -2], 3)` is `["1000", "-2000"]`.
+private func withZeros(_ numbers: [Int], _ count: Int) -> [String] {
+    numbers.map { "\($0)" + String(repeating: "0", count: count) }
+}
+
 /// The tests of a range compare its whole list of Y labels, bottom to top, so a label left out, repeated or written
 /// another way fails them; the first three check how one value, the top one, is written. Every label must also be wide
 /// enough for its text: the room for the labels is measured with the same formatting. Small ranges are checked with the
@@ -91,6 +96,11 @@ struct YAxisFormattingTests {
         #expect(try yLabels(to: 1, shortened: shortened) == ["0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0"])
     }
 
+    @Test("A chart writes its decimals in the device's locale unless told otherwise")
+    func deviceLocaleByDefault() {
+        #expect(LineChart(frame: .zero).locale == .autoupdatingCurrent)
+    }
+
     /// The other tests run in US English; the app is also used where the decimal separator is a comma.
     @Test("Decimals use the separator of the chart's locale", arguments: ["ru_RU", "fr_FR"])
     func decimalSeparator(identifier: String) throws {
@@ -120,16 +130,18 @@ struct YAxisFormattingTests {
         try harness.requireLines(toPlot: [[0, CGFloat(largest)]])
     }
 
-    /// The domain reaches at least 1, so these ranges have ticks 0.1 apart. For a range starting just below zero the lowest
-    /// tick is minus zero (-0.05 / 0.1 rounds up to -0); -0.3 to 0.3 has negative ticks below a zero that comes out as a
-    /// plain 0.
+    /// The domain reaches at least 1. For a range starting just below zero the lowest tick is minus zero (-0.05 / 0.1
+    /// rounds up to -0). Further down, the tick at zero is worked out as the lowest tick plus k steps (a fused multiply-add)
+    /// and can miss zero by a hair: from -0.65 it is -0.6 + 3 x 0.2, about -5.6e-17, which is written as zero too. -0.3 to
+    /// 0.3 has negative ticks below a zero that comes out as a plain 0.
     @Test(
         "A tick at zero is never written as minus zero",
         arguments: [false, true], [
             (-0.05, 0.05, ["0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0"]),
             (-0.05, 0.0, ["0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0"]),
             // -0.3 / 0.1 is a hair above -3 in floating point, so the lowest tick is -0.2.
-            (-0.3, 0.3, ["-0.2", "-0.1", "0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0"])
+            (-0.3, 0.3, ["-0.2", "-0.1", "0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0"]),
+            (-0.65, 0.5, ["-0.6", "-0.4", "-0.2", "0.0", "0.2", "0.4", "0.6", "0.8", "1.0"])
         ]
     )
     func zeroHasNoSign(shortened: Bool, range: (lowest: Double, highest: Double, expected: [String])) throws {
@@ -166,18 +178,21 @@ struct YAxisFormattingTests {
         #expect(try yLabels(to: 100_000_000_000) == ["0"] + (1...10).map { "\($0)" + String(repeating: "0", count: 10) })
     }
 
-    /// An Int holds up to about 9.22 x 10^18; a tick past it written through one would trap. 20 ticks of 0 to 9.6e18 are
-    /// 5e17 apart, so the top one, 9.5e18, falls between that and 10^19.
+    /// An Int holds up to about 9.22 x 10^18 either way; a tick past it written through one would trap. 20 ticks of 0 to
+    /// 9.6e18 are 5e17 apart, so the top one, 9.5e18, falls between that and 10^19.
     @Test(
         "Whole numbers just past what an Int holds are written in full",
         arguments: [
-            (9.6e18, CGFloat(20), ["0"] + (1...19).map { "\($0 * 5)" + String(repeating: "0", count: 17) }),
-            (1e19, CGFloat(10), ["0"] + (1...10).map { "\($0)" + String(repeating: "0", count: 18) }),
-            (1e20, CGFloat(10), ["0"] + (1...10).map { "\($0)" + String(repeating: "0", count: 19) })
-        ]
+            (0, 9.6e18, 20, ["0"] + withZeros((1...19).map { $0 * 5 }, 17)),
+            (0, 1e19, 10, ["0"] + withZeros(Array(1...10), 18)),
+            (0, 1e20, 10, ["0"] + withZeros(Array(1...10), 19)),
+            // Below zero: the data's lowest value, then the domain's 1.
+            (-1e19, 1, 10, withZeros((1...10).reversed().map { -$0 }, 18) + ["0"])
+        ] as [(Double, Double, CGFloat, [String])]
     )
-    func justPastAnInt(largest: Double, tickCount: CGFloat, expected: [String]) throws {
-        #expect(try yLabels(to: CGFloat(largest), tickCount: tickCount, height: 1_200) == expected)
+    func justPastAnInt(lowest: Double, largest: Double, tickCount: CGFloat, expected: [String]) throws {
+        let labels = try yLabels(from: CGFloat(lowest), to: CGFloat(largest), tickCount: tickCount, height: 1_200)
+        #expect(labels == expected)
     }
 
     @Test(
