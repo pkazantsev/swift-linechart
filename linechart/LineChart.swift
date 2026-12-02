@@ -91,7 +91,16 @@ open class LineChart: UIView {
     public var dots: Dots = Dots()
     public var lineWidth: CGFloat = 2
     public var highlightLine: HighlightLine = HighlightLine()
-    public var labelFont: UIFont = .preferredFont(forTextStyle: UIFont.TextStyle.caption2)
+    /// The text style of the axis labels. The labels follow the text size the user chose, and the chart
+    /// draws itself again when that changes.
+    public var labelTextStyle: UIFont.TextStyle = .caption2 {
+        didSet { setNeedsDisplay() }
+    }
+    /// A font for the axis labels instead of `labelTextStyle`. The chart uses it as it is and doesn't scale it, so
+    /// set it again when the text size changes.
+    public var labelFont: UIFont? {
+        didSet { setNeedsDisplay() }
+    }
     /// Replace big numbers with -k and -m prefixed on Y axis
     public var shortenBigNumsOnYAxis: Bool = false
     
@@ -129,6 +138,8 @@ open class LineChart: UIView {
     private var lineLayerStore: [CAShapeLayer] = []
 
     private var chartMargins: UIEdgeInsets = UIEdgeInsets()
+    /// How far below the plot the X labels start, so they clear the lowest Y label (set by `draw`).
+    private var xLabelDrop: CGFloat = 0
 
     private var removeAll: Bool = false
     
@@ -149,10 +160,17 @@ open class LineChart: UIView {
     public var chartBackgroundColor: UIColor? = nil
     
     private var highlightShapeLayer: CAShapeLayer!
+
+    /// The font the labels are drawn and measured with, for the text size the chart is shown at.
+    private var resolvedLabelFont: UIFont {
+        return labelFont ?? .preferredFont(forTextStyle: labelTextStyle, compatibleWith: traitCollection)
+    }
     
     override public init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .clear
+        // A change of size draws the chart again, so its labels and margins fit the new size.
+        contentMode = .redraw
     }
 
     convenience init() {
@@ -161,6 +179,14 @@ open class LineChart: UIView {
     
     required public init?(coder aDecoder: NSCoder) {
         super.init(coder: aDecoder)
+        contentMode = .redraw
+    }
+
+    override open func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
+            setNeedsDisplay()
+        }
     }
     
     override open func draw(_ rect: CGRect) {
@@ -170,13 +196,28 @@ open class LineChart: UIView {
             return
         }
 
-        drawingHeight = bounds.height - (2 * y.axis.inset)
+        // The axis insets are the least room the labels get. Larger text takes what it needs.
+        let lineHeight = ceil(resolvedLabelFont.lineHeight)
+        // The label of the lowest tick is centred on it, and a tick is at least the inner margin above the bottom of the
+        // plot, so the label can hang below the plot by at most half its height less that. The X labels start below that,
+        // whether or not the label reaches so far.
+        xLabelDrop = max(0, ceil(lineHeight / 2) - chartInnerMargin)
+        let topInset = max(y.axis.inset, ceil(lineHeight / 2) - chartInnerMargin)
+        let bottomInset = max(y.axis.inset, lineHeight + xLabelDrop + 4)
+        // The first and the last X label are centred on their columns, so half of each hangs out of the plot, to the
+        // left and to the right. A few points more keep their text off the edge.
+        let xLabelOverhang = x.labels.visible ? ceil(calculateMaxXLabelWidth() / 2) : 0
+        let xLabelRoom = xLabelOverhang > 0 ? xLabelOverhang + 4 - chartInnerMargin : 0
+        let rightInset = max(x.axis.inset, xLabelRoom)
+
+        drawingHeight = bounds.height - topInset - bottomInset
+        fitYTicksToLabelHeight()
 
         var maxYLabelSize = calculateMaxYLabelSize()
         maxYLabelSize.width = max(maxYLabelSize.width, x.axis.inset)
-        let leftChartMargin = maxYLabelSize.width + 8
+        let leftChartMargin = max(maxYLabelSize.width + 8, xLabelRoom)
 
-        chartMargins = UIEdgeInsets(top: y.axis.inset, left: leftChartMargin, bottom: y.axis.inset, right: x.axis.inset)
+        chartMargins = UIEdgeInsets(top: topInset, left: leftChartMargin, bottom: bottomInset, right: rightInset)
 
         drawingWidth = bounds.width - chartMargins.left - chartMargins.right
         
@@ -619,28 +660,31 @@ open class LineChart: UIView {
      */
     private func drawXLabels() {
         guard let xAxisData = dataStore.first else { return }
-        let y = bounds.height - chartMargins.bottom
+        let font = resolvedLabelFont
+        let y = bounds.height - chartMargins.bottom + xLabelDrop
 
         let printCustomLabel = (x.labels.values.count > 0)
 
         let labelWidth = calculateMaxXLabelWidth()
 
-        var prevLabelMaxX: CGFloat?
-        for (index, _) in xAxisData.enumerated() {
+        // Every label is as wide as the widest, so when they don't all fit, every second one is drawn, or every third.
+        // The step leaves 5 points between the labels: the frames are rounded down to whole points, which can take a
+        // point off, and 4 are kept.
+        let columnSpacing = xAxisData.count > 1 ? x.scale(1) - x.scale(0) : 0
+        let step = columnSpacing > 0
+            ? max(1, Int(min(ceil((labelWidth + 5) / columnSpacing), CGFloat(xAxisData.count))))
+            : 1
+
+        for index in stride(from: 0, to: xAxisData.count, by: step) {
             let label = UILabel()
-            label.font = labelFont
+            label.font = font
             label.textAlignment = .center
             label.textColor = x.labels.textColor
             label.text = printCustomLabel ? x.labels.values[index] : String(index)
 
             let xValue = floor(x.scale(CGFloat(index)) + chartMargins.left + chartInnerMargin - labelWidth / 2)
-            if let prev = prevLabelMaxX, prev > xValue {
-                // Labels should not overlay so we just skip this one
-                continue
-            }
-            label.frame = CGRect(x: xValue, y: y, width: labelWidth, height: self.y.axis.inset)
+            label.frame = CGRect(x: xValue, y: y, width: labelWidth, height: chartMargins.bottom - xLabelDrop)
 
-            prevLabelMaxX = label.frame.maxX
             addSubview(label)
         }
     }
@@ -650,11 +694,24 @@ open class LineChart: UIView {
      */
     private func calculateMaxXLabelWidth() -> CGFloat {
         return x.labels.values.reduce(0) { (maxWidth, label) -> CGFloat in
-            let current = (label as NSString).boundingRect(with: CGSize.zero, options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: labelFont], context: nil)
+            let current = (label as NSString).boundingRect(with: CGSize.zero, options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: resolvedLabelFont], context: nil)
             if current.size.width > maxWidth {
                 return current.size.width
             }
             return maxWidth
+        }
+    }
+
+    /**
+     * Asks for fewer Y ticks until the labels of neighbouring ticks don't touch. Every tick has a label, and
+     * the grid follows the ticks.
+     */
+    private func fitYTicksToLabelHeight() {
+        guard y.labels.visible else { return }
+        var count = Int(y.grid.count)
+        while count > 1 && y.scale(y.ticks.2) - y.scale(0) < resolvedLabelFont.lineHeight {
+            count -= 1
+            y.ticks = y.linear.ticks(count)
         }
     }
 
@@ -665,7 +722,7 @@ open class LineChart: UIView {
         let (start, stop, step) = y.ticks
         return stride(from: start, through: stop, by: step).reduce(.zero) { (maxSize, value) -> CGSize in
             let label = formatYValue(value) as NSString
-            let current = label.boundingRect(with: CGSize.zero, options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: labelFont], context: nil)
+            let current = label.boundingRect(with: CGSize.zero, options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: resolvedLabelFont], context: nil)
             if current.size.width > maxSize.width {
                 return current.size
             }
@@ -680,9 +737,10 @@ open class LineChart: UIView {
         let (start, stop, step) = y.ticks
         for i in stride(from: start, through: stop, by: step) {
             let yValue = bounds.height - y.scale(i) - chartMargins.bottom - chartInnerMargin - labelSize.height / 2
-            let xValue = (chartMargins.left - labelSize.width) / 2
+            // Against the axis, 4 points from it.
+            let xValue = chartMargins.left - 4 - labelSize.width
             let label = UILabel(frame: CGRect(x: xValue, y: yValue, width: labelSize.width, height: labelSize.height))
-            label.font = labelFont
+            label.font = resolvedLabelFont
             label.textAlignment = .right
             label.text = formatYValue(i)
             label.textColor = y.labels.textColor

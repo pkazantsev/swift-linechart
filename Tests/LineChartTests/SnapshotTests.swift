@@ -4,9 +4,9 @@ import UIKit
 @testable import LineChart
 
 /// What the chart looks like, to catch a change of appearance that the other tests can't see: area fill, grid, axes,
-/// background, line width, dot colours. The baselines in `__Snapshots__` are what the chart draws today, defects
-/// included (the labels of the accessibility sizes overlap, some are dropped or cut off): a fix changes them,
-/// and the review of its images is the point.
+/// background, line width, dot colours, and the layout of the labels at each text size. The baselines in
+/// `__Snapshots__` are what the chart draws: a change of drawing fails them, and the review of the new images is
+/// the point.
 ///
 /// Run `xcodebuild` with `TEST_RUNNER_RECORD_SNAPSHOTS=1` to record every image again (it strips the prefix and gives
 /// the tests `RECORD_SNAPSHOTS=1`; without the prefix the variable never arrives); a missing image is recorded by a
@@ -76,6 +76,7 @@ struct SnapshotTests {
     private func assertImage(
         of harness: ChartHarness,
         named name: String,
+        textSize: TextSize = .large,
         redraw: Bool = true,
         fileID: StaticString = #fileID,
         file: StaticString = #filePath,
@@ -89,7 +90,17 @@ struct SnapshotTests {
         }
         assertSnapshot(
             of: harness.chart,
-            as: .image(precision: 1, perceptualPrecision: 1),
+            // The text size and the legibility weight are part of the traits the image is rendered with: the chart reads
+            // them when it draws, and without them an image takes the simulator's own.
+            as: .image(
+                precision: 1,
+                perceptualPrecision: 1,
+                traits: UITraitCollection(traitsFrom: [
+                    UITraitCollection(preferredContentSizeCategory: textSize.category),
+                    // Not the simulator's Bold Text setting, which changes the glyphs.
+                    UITraitCollection(legibilityWeight: .regular)
+                ])
+            ),
             named: name,
             fileID: fileID,
             file: file,
@@ -123,7 +134,7 @@ struct SnapshotTests {
         harness.chart.dots.outerRadius = 8
         harness.chart.dots.outerRadiusHighlighted = 12
 
-        assertImage(of: harness, named: report.imageName)
+        assertImage(of: harness, named: report.imageName, textSize: report.size)
     }
 
     /// Orders report: two lines, no dots, a white plot, as `OrdersReportChartView` sets the chart up.
@@ -141,7 +152,7 @@ struct SnapshotTests {
         harness.chart.shortenBigNumsOnYAxis = true
         harness.chart.dots.visible = false
 
-        assertImage(of: harness, named: report.imageName)
+        assertImage(of: harness, named: report.imageName, textSize: report.size)
     }
 
     // MARK: Everything the library can draw
