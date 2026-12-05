@@ -142,17 +142,11 @@ struct SelectionTests {
         harness.tap(atX: 2)
 
         try #require(harness.delegate.selections.count == 1)
-        let column = harness.delegate.selections[0].column
-        // Known to report the column the touch would be if columns carried on to the left.
-        let columns = harness.dotColumns
-        try #require(columns.count == 31)
-        let carriedOn = Int(((2 - columns[0]) / (columns[1] - columns[0])).rounded(.down)) - 1
-        try #require((carriedOn ... 0).contains(column))
+        let selection = harness.delegate.selections[0]
+        try #require(harness.dotColumns.count == 31)
+        #expect(selection.column == 0)
         // The popover is anchored at the position, so the first column's index needs the first column's position.
-        try #require(column != 0 || abs(harness.delegate.selections[0].x - columns[0]) < 0.5)
-        withKnownIssue("Only the upper bound is clamped: the delegate gets a negative column") {
-            #expect(column == 0)
-        }
+        #expect(abs(selection.x - harness.dotColumns[0]) < 0.5)
     }
 
     @Test("With many columns a tap still selects the column under it")
@@ -165,12 +159,7 @@ struct SelectionTests {
         harness.tap(atX: x)
 
         try #require(harness.delegate.selections.count == 1)
-        let column = harness.delegate.selections[0].column
-        // The touch scale is slightly too steep, so the error is a column or two to the right.
-        try #require((60 ... 62).contains(column))
-        withKnownIssue("Touches are converted with a narrower scale than the one columns are drawn with") {
-            #expect(column == 60)
-        }
+        #expect(harness.delegate.selections[0].column == 60)
     }
 
     @Test("Selecting without calling the delegate stays quiet")
