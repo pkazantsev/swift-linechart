@@ -61,7 +61,6 @@ open class LineChart: UIView {
         // private
         fileprivate var linear: LinearScale!
         fileprivate var scale: ((CGFloat) -> CGFloat)!
-        fileprivate var invert: ((CGFloat) -> CGFloat)!
         fileprivate var ticks: (CGFloat, CGFloat, CGFloat)!
     }
     
@@ -127,7 +126,6 @@ open class LineChart: UIView {
             guard let data = dataStore.first else { return }
             x.linear = LinearScale(domain: [0.0, CGFloat(data.count - 1)], range: [chartInnerMargin, drawingWidth - chartInnerMargin * 2])
             x.scale = x.linear.scale()
-            x.invert = x.linear.invert()
             x.ticks = x.linear.ticks(Int(x.grid.count))
         }
     }
@@ -318,17 +316,22 @@ open class LineChart: UIView {
             return
         }
         let xValue = touch.location(in: self).x
-        let inverted = x.invert(xValue - chartMargins.left)
-        var columnIndex = Int(round(inverted))
-
-        if dataStore[0].count <= columnIndex {
-            // Clicked out of scope
-            columnIndex = dataStore[0].count - 1
-        }
-
         drawHighlightLine(xValue)
 
-        selectDataPoint(atIndex: columnIndex)
+        selectDataPoint(atIndex: column(atX: xValue))
+    }
+
+    /// The column nearest to `xValue`, a position in the chart, or the first or the last one past either end.
+    /// Measured from where the columns are drawn, so a touch on a column selects it however many there are, also
+    /// in a chart too narrow for its margins, which draws them right to left.
+    private func column(atX xValue: CGFloat) -> Int {
+        let lastColumn = dataStore[0].count - 1
+        guard lastColumn > 0 else { return 0 }
+        let first = xPoint(forColumn: 0)
+        let step = xPoint(forColumn: 1) - first
+        guard step != 0, step.isFinite else { return 0 }
+        let nearest = ((xValue - first) / step).rounded()
+        return Int(min(max(nearest, 0), CGFloat(lastColumn)))
     }
 
     /// Selects points for passed column index and calls delegate method, if callDelegate arg is true, 

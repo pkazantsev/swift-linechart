@@ -142,17 +142,11 @@ struct SelectionTests {
         harness.tap(atX: 2)
 
         try #require(harness.delegate.selections.count == 1)
-        let column = harness.delegate.selections[0].column
-        // Known to report the column the touch would be if columns carried on to the left.
-        let columns = harness.dotColumns
-        try #require(columns.count == 31)
-        let carriedOn = Int(((2 - columns[0]) / (columns[1] - columns[0])).rounded(.down)) - 1
-        try #require((carriedOn ... 0).contains(column))
+        let selection = harness.delegate.selections[0]
+        try #require(harness.dotColumns.count == 31)
+        #expect(selection.column == 0)
         // The popover is anchored at the position, so the first column's index needs the first column's position.
-        try #require(column != 0 || abs(harness.delegate.selections[0].x - columns[0]) < 0.5)
-        withKnownIssue("Only the upper bound is clamped: the delegate gets a negative column") {
-            #expect(column == 0)
-        }
+        #expect(abs(selection.x - harness.dotColumns[0]) < 0.5)
     }
 
     @Test("With many columns a tap still selects the column under it")
@@ -165,12 +159,30 @@ struct SelectionTests {
         harness.tap(atX: x)
 
         try #require(harness.delegate.selections.count == 1)
-        let column = harness.delegate.selections[0].column
-        // The touch scale is slightly too steep, so the error is a column or two to the right.
-        try #require((60 ... 62).contains(column))
-        withKnownIssue("Touches are converted with a narrower scale than the one columns are drawn with") {
-            #expect(column == 60)
-        }
+        #expect(harness.delegate.selections[0].column == 60)
+    }
+
+    /// A chart too narrow for its margins draws its columns right to left (a limitation of the layout); a tap still
+    /// selects the column drawn under it.
+    @Test("A tap on a chart drawn backwards selects the column under it", arguments: [0, 2])
+    func tapOnChartDrawnBackwards(_ column: Int) throws {
+        let harness = ChartHarness(
+            lines: [[0, 100, 50]],
+            xLabels: ["12/28", "12/29", "12/30"],
+            width: 90,
+            height: 240,
+            contentSize: .accessibilityExtraExtraLarge
+        )
+        harness.chart.x.axis.inset = 15
+        harness.chart.y.axis.inset = 15
+        harness.draw()
+        let columns = harness.polyline(of: harness.lineLayer(0)).map(\.x)
+        try #require(columns.count == 3)
+        try #require(columns[0] > columns[2])
+
+        harness.tap(atX: columns[column])
+
+        #expect(harness.delegate.selections.map(\.column) == [column])
     }
 
     @Test("Selecting without calling the delegate stays quiet")
