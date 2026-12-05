@@ -322,13 +322,14 @@ open class LineChart: UIView {
     }
 
     /// The column nearest to `xValue`, a position in the chart, or the first or the last one past either end.
-    /// Measured from where the columns are drawn, so a touch on a column selects it however many there are.
+    /// Measured from where the columns are drawn, so a touch on a column selects it however many there are, also
+    /// in a chart too narrow for its margins, which draws them right to left.
     private func column(atX xValue: CGFloat) -> Int {
         let lastColumn = dataStore[0].count - 1
         guard lastColumn > 0 else { return 0 }
         let first = xPoint(forColumn: 0)
         let step = xPoint(forColumn: 1) - first
-        guard step > 0 else { return 0 }
+        guard step != 0, step.isFinite else { return 0 }
         let nearest = ((xValue - first) / step).rounded()
         return Int(min(max(nearest, 0), CGFloat(lastColumn)))
     }

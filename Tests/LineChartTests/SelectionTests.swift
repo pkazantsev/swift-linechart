@@ -162,6 +162,29 @@ struct SelectionTests {
         #expect(harness.delegate.selections[0].column == 60)
     }
 
+    /// A chart too narrow for its margins draws its columns right to left (a limitation of the layout); a tap still
+    /// selects the column drawn under it.
+    @Test("A tap on a chart drawn backwards selects the column under it", arguments: [0, 2])
+    func tapOnChartDrawnBackwards(_ column: Int) throws {
+        let harness = ChartHarness(
+            lines: [[0, 100, 50]],
+            xLabels: ["12/28", "12/29", "12/30"],
+            width: 90,
+            height: 240,
+            contentSize: .accessibilityExtraExtraLarge
+        )
+        harness.chart.x.axis.inset = 15
+        harness.chart.y.axis.inset = 15
+        harness.draw()
+        let columns = harness.polyline(of: harness.lineLayer(0)).map(\.x)
+        try #require(columns.count == 3)
+        try #require(columns[0] > columns[2])
+
+        harness.tap(atX: columns[column])
+
+        #expect(harness.delegate.selections.map(\.column) == [column])
+    }
+
     @Test("Selecting without calling the delegate stays quiet")
     func selectionWithoutDelegateCall() throws {
         let harness = drawn(columns: 3)
