@@ -139,8 +139,8 @@ struct YAxisFormattingTests {
         arguments: [false, true], [
             (-0.05, 0.05, ["0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0"]),
             (-0.05, 0.0, ["0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0"]),
-            // -0.3 / 0.1 is a hair above -3 in floating point, so the lowest tick is -0.2.
-            (-0.3, 0.3, ["-0.2", "-0.1", "0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0"]),
+            // -0.3 / 0.1 is a hair above -3 in floating point; the lowest tick is still -0.3.
+            (-0.3, 0.3, ["-0.3", "-0.2", "-0.1", "0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0"]),
             (-0.65, 0.5, ["-0.6", "-0.4", "-0.2", "0.0", "0.2", "0.4", "0.6", "0.8", "1.0"])
         ]
     )
@@ -170,6 +170,26 @@ struct YAxisFormattingTests {
         // 20 ticks asked for in a tall chart, so none are thinned out and the step is 0.05.
         let labels = try yLabels(to: 1, shortened: shortened, tickCount: 20, height: 1_200)
         #expect(labels == (0...20).map { "\($0 / 20)." + String(format: "%02d", $0 % 20 * 5) })
+    }
+
+    /// The ticks run from the lowest to the largest multiple of the step within the data. A value that is a multiple, such
+    /// as 1.2 with a step of 0.1, can come out a hair short of it in floating point (`1.2 / 0.1` is `11.999999999999998`),
+    /// and the tick at the value was then left out, with its label and its grid line: at the top for the largest value, at
+    /// the bottom for a lowest value under zero.
+    @Test(
+        "A value that is a multiple of the step keeps its tick, at the top and at the bottom",
+        arguments: [
+            (0, 1.2, (0...12).map { "\($0 / 10).\($0 % 10)" }),
+            (0, 1.4, (0...7).map { "\($0 * 2 / 10).\($0 * 2 % 10)" }),
+            (0, 2.4, (0...12).map { "\($0 * 2 / 10).\($0 * 2 % 10)" }),
+            (0, 2.8, (0...14).map { "\($0 * 2 / 10).\($0 * 2 % 10)" }),
+            (-1.2, 1, ["-1.2", "-1.0", "-0.8", "-0.6", "-0.4", "-0.2"] + (0...5).map { "\($0 * 2 / 10).\($0 * 2 % 10)" })
+        ] as [(Double, Double, [String])]
+    )
+    func multipleOfTheStepKeepsItsTick(lowest: Double, largest: Double, expected: [String]) throws {
+        // Tall enough that none of the ticks are thinned out. A lowest value just under a multiple of the step, -0.3, is
+        // in "A tick at zero is never written as minus zero".
+        #expect(try yLabels(from: CGFloat(lowest), to: CGFloat(largest), height: 600) == expected)
     }
 
     @Test("Whole numbers beyond what a Float holds are exact")
