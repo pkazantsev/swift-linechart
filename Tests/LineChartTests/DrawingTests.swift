@@ -296,9 +296,7 @@ struct DrawingTests {
 
         // The redraw itself happened, with the new data.
         try #require(harness.layout == fresh.layout)
-        withKnownIssue("Drawing removes every subview, not only its labels") {
-            #expect(marker.superview === harness.chart && note.superview === harness.chart)
-        }
+        #expect(marker.superview === harness.chart && note.superview === harness.chart)
     }
 
     @Test("Without custom values the X labels number the columns", arguments: [3, 60])

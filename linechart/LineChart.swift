@@ -142,6 +142,8 @@ open class LineChart: UIView {
     private var xLabelDrop: CGFloat = 0
 
     private var removeAll: Bool = false
+    /// The axis labels the chart added, which the next drawing replaces.
+    private var axisLabels: [UILabel] = []
     
     // category10 colors from d3 - https://github.com/mbostock/d3/wiki/Ordinal-Scales
     public var colors: [UIColor] = [
@@ -239,10 +241,11 @@ open class LineChart: UIView {
 
         drawingWidth = bounds.width - chartMargins.left - chartMargins.right
         
-        // remove all labels
-        for view in subviews {
-            view.removeFromSuperview()
+        // Remove the labels of the last drawing. Views the chart's owner added stay.
+        for label in axisLabels {
+            label.removeFromSuperview()
         }
+        axisLabels.removeAll()
         
         // remove all lines on device rotation
         for lineLayer in lineLayerStore {
@@ -709,6 +712,7 @@ open class LineChart: UIView {
             label.frame = CGRect(x: xValue, y: y, width: labelWidth, height: chartMargins.bottom - xLabelDrop)
 
             addSubview(label)
+            axisLabels.append(label)
         }
     }
 
@@ -768,6 +772,7 @@ open class LineChart: UIView {
             label.text = formatYValue(i)
             label.textColor = y.labels.textColor
             addSubview(label)
+            axisLabels.append(label)
         }
     }
 
