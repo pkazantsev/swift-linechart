@@ -940,9 +940,12 @@ public class LinearScale {
             step *= 2
         }
         
-        // Round start and stop values to step interval.
-        let start = ceil(extent[0] / step) * step
-        let stop = floor(extent[1] / step) * step + step * 0.5 // inclusive
+        // Round start and stop values to step interval. An end that is a multiple of the step can come out a hair past
+        // it in floating point (1.2 / 0.1 is 11.999999999999998), so a quotient that close to a whole number counts as
+        // that number and keeps its tick.
+        let tolerance: CGFloat = 1e-9
+        let start = ceil(extent[0] / step - tolerance) * step
+        let stop = floor(extent[1] / step + tolerance) * step + step * 0.5 // inclusive
         
         return (start, stop, step)
     }
